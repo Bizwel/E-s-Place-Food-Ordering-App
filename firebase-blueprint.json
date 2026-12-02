@@ -1,0 +1,435 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated platform user profile, role assignment, and loyalty balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "defaultAddress": { "type": "string" },
+        "role": {
+          "type": "string",
+          "enum": ["CUSTOMER", "DELIVERY_PERSONNEL", "CASHIER", "KITCHEN_STAFF", "ORDER_MANAGER", "BRANCH_MANAGER", "RESTAURANT_OWNER", "SUPER_ADMIN"]
+        },
+        "assignedBranchId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "loyaltyPoints": { "type": "integer" },
+        "loyaltyTier": { "type": "string", "enum": ["BRONZE", "SILVER", "GOLD", "ROYAL"] },
+        "favoriteItemIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "role", "active", "loyaltyPoints", "loyaltyTier", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Persistent customer shopping cart line item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "menuItemId": { "type": "string" },
+        "name": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "unitPriceKobo": { "type": "integer" },
+        "quantity": { "type": "integer" },
+        "portionSize": { "type": "string" },
+        "selectedProtein": { "type": "string" },
+        "selectedExtras": { "type": "array" },
+        "specialNotes": { "type": "string" },
+        "branchId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "menuItemId", "name", "unitPriceKobo", "quantity", "branchId", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Restaurant physical branch location and delivery parameters.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "phone": { "type": "string" },
+        "operatingHours": { "type": "string" },
+        "deliveryFeeKobo": { "type": "integer" },
+        "minOrderKobo": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "managerName": { "type": "string" },
+        "deliveryZones": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "city", "deliveryFeeKobo", "active", "createdAt", "updatedAt"]
+    },
+    "FoodCategory": {
+      "title": "FoodCategory",
+      "description": "Configurable food menu category.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "iconName": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Restaurant dish with variants, nutrition/allergens, stock, and pricing.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "regularPriceKobo": { "type": "integer" },
+        "promoPriceKobo": { "type": "integer" },
+        "portionSizes": { "type": "array" },
+        "proteinOptions": { "type": "array" },
+        "extras": { "type": "array" },
+        "ingredients": { "type": "array" },
+        "allergens": { "type": "array" },
+        "prepMinutes": { "type": "integer" },
+        "available": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "bestSeller": { "type": "boolean" },
+        "todaySpecial": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "stockCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "categoryId", "regularPriceKobo", "available", "stockCount", "createdAt", "updatedAt"]
+    },
+    "RestaurantTable": {
+      "title": "RestaurantTable",
+      "description": "Restaurant dining table or campaign QR code.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string" },
+        "tableNumber": { "type": "string" },
+        "qrCodePayload": { "type": "string" },
+        "qrType": { "type": "string", "enum": ["TABLE", "MENU", "PROMO", "TRACKING"] },
+        "capacity": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "label": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "tableNumber", "qrCodePayload", "qrType", "active", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer food order supporting delivery, pickup, and QR table dine-in.",
+      "type": "object",
+      "properties": {
+        "orderReference": { "type": "string" },
+        "userId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string" },
+        "orderType": { "type": "string", "enum": ["DELIVERY", "PICKUP", "DINE_IN"] },
+        "tableNumber": { "type": "string" },
+        "deliveryAddress": { "type": "string" },
+        "deliveryInstructions": { "type": "string" },
+        "preferredTime": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotalKobo": { "type": "integer" },
+        "discountKobo": { "type": "integer" },
+        "deliveryFeeKobo": { "type": "integer" },
+        "serviceChargeKobo": { "type": "integer" },
+        "taxKobo": { "type": "integer" },
+        "totalKobo": { "type": "integer" },
+        "promoCode": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "paymentGateway": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "CONFIRMED", "FAILED", "REFUNDED"] },
+        "paymentReference": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["ORDER_RECEIVED", "PAYMENT_PENDING", "PAYMENT_CONFIRMED", "ORDER_ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED", "CANCELLED", "REFUNDED"]
+        },
+        "assignedDriverName": { "type": "string" },
+        "cancelReason": { "type": "string" },
+        "billRequested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderReference", "userId", "customerName", "branchId", "orderType", "items", "totalKobo", "paymentMethod", "paymentStatus", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Ingredient or packaging stock item with reorder alerts.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "currentStock": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "supplierName": { "type": "string" },
+        "branchId": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "wastageNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "unit", "currentStock", "reorderLevel", "branchId", "createdAt", "updatedAt"]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Promo codes, BOGO, bundles, and happy-hour rules.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["PERCENTAGE", "FIXED_KOBO", "FREE_DELIVERY", "BOGO"] },
+        "discountValue": { "type": "integer" },
+        "minOrderKobo": { "type": "integer" },
+        "usageLimit": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "validUntil": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "discountType", "discountValue", "active", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and feedback with admin reply.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "menuItemId": { "type": "string" },
+        "menuItemName": { "type": "string" },
+        "orderId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "adminReply": { "type": "string" },
+        "moderated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "menuItemId", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "FinancialConfig": {
+      "title": "FinancialConfig",
+      "description": "Bank settlement accounts and payment gateway configurations (Admin only).",
+      "type": "object",
+      "properties": {
+        "configType": { "type": "string", "enum": ["BANK_ACCOUNT", "GATEWAY"] },
+        "providerName": { "type": "string" },
+        "accountHolderName": { "type": "string" },
+        "bankName": { "type": "string" },
+        "bankCode": { "type": "string" },
+        "accountNumberMasked": { "type": "string" },
+        "currency": { "type": "string" },
+        "accountType": { "type": "string" },
+        "defaultSettlement": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "sandboxMode": { "type": "boolean" },
+        "publicKeyPreview": { "type": "string" },
+        "supportedMethods": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configType", "providerName", "currency", "enabled", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Payment transaction and refund ledger record.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "orderReference": { "type": "string" },
+        "userId": { "type": "string" },
+        "gateway": { "type": "string" },
+        "method": { "type": "string" },
+        "amountKobo": { "type": "integer" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "FAILED", "REFUNDED"] },
+        "transactionRef": { "type": "string" },
+        "settlementStatus": { "type": "string" },
+        "refundReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderReference", "userId", "gateway", "amountKobo", "status", "transactionRef", "createdAt", "updatedAt"]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Staff user record, role, permissions, and branch scope.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string" },
+        "permissions": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and financial audit log.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetCollection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "summary", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Platform global tax, service charge, loyalty, currency, and branding settings.",
+      "type": "object",
+      "properties": {
+        "restaurantName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "currency": { "type": "string" },
+        "timezone": { "type": "string" },
+        "taxRatePercent": { "type": "number" },
+        "serviceChargePercent": { "type": "number" },
+        "autoAcceptOrders": { "type": "boolean" },
+        "pointsPer1000Ngn": { "type": "integer" },
+        "koboPerPoint": { "type": "integer" },
+        "smsEnabled": { "type": "boolean" },
+        "emailEnabled": { "type": "boolean" },
+        "whatsappEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["restaurantName", "currency", "taxRatePercent", "serviceChargePercent", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User-scoped in-app notification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "channel": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "orderReference": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "readFlag", "createdAt"]
+    },
+    "LoyaltyTransaction": {
+      "title": "LoyaltyTransaction",
+      "description": "User-scoped loyalty points earn/redeem entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "pointsDelta": { "type": "integer" },
+        "reason": { "type": "string" },
+        "orderReference": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pointsDelta", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and customer loyalty state."
+    },
+    "/users/{userId}/cart/{cartItemId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Persistent shopping cart items scoped to user."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notifications scoped to user."
+    },
+    "/users/{userId}/loyalty_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LoyaltyTransaction" },
+      "description": "Customer loyalty earn and redemption history."
+    },
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Restaurant branches."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/FoodCategory" },
+      "description": "Menu categories."
+    },
+    "/menu_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Menu items."
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/RestaurantTable" },
+      "description": "QR table definitions."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer and dine-in orders."
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Kitchen inventory stock."
+    },
+    "/promotions/{promoId}": {
+      "schema": { "$ref": "#/entities/Promotion" },
+      "description": "Promotional codes and campaigns."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer reviews."
+    },
+    "/financial_config/{configId}": {
+      "schema": { "$ref": "#/entities/FinancialConfig" },
+      "description": "Bank accounts and payment gateways."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment and refund ledger."
+    },
+    "/staff_accounts/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "Staff roster and RBAC permissions."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit log."
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global restaurant configuration."
+    }
+  }
+}
