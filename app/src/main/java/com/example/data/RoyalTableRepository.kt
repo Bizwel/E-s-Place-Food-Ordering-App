@@ -306,6 +306,8 @@ class RoyalTableRepository(
                 db.collection("system_settings").document(st.id),
                 mapOf(
                     "restaurantName" to st.restaurantName,
+                    "logoKey" to st.logoKey,
+                    "logoUrl" to st.logoUrl,
                     "tagline" to st.tagline,
                     "contactEmail" to st.contactEmail,
                     "contactPhone" to st.contactPhone,
@@ -1424,7 +1426,9 @@ class RoyalTableRepository(
             val ref = db.collection("system_settings").document("global_config")
             val exists = ref.get().await().exists()
             val map = mutableMapOf<String, Any>(
-                "restaurantName" to settings.restaurantName.take(100),
+                "restaurantName" to settings.restaurantName.trim().ifBlank { "Royal Table" }.take(100),
+                "logoKey" to settings.logoKey.ifBlank { "emblem" }.take(60),
+                "logoUrl" to settings.logoUrl.take(65000),
                 "tagline" to settings.tagline.take(160),
                 "contactEmail" to settings.contactEmail.take(120),
                 "contactPhone" to settings.contactPhone.take(30),

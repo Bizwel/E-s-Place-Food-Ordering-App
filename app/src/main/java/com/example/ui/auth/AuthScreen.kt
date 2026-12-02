@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.BrandBrandingCache
+import com.example.ui.components.BrandLogo
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.GoldAccent
@@ -72,6 +74,7 @@ fun AuthScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val cachedBranding = remember(context) { BrandBrandingCache.load(context) }
 
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingAutoSignIn by remember { mutableStateOf(true) }
@@ -141,18 +144,20 @@ fun AuthScreen(
                 border = androidx.compose.foundation.BorderStroke(2.dp, GoldAccent),
                 modifier = Modifier.size(84.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_app_icon),
-                    contentDescription = "Royal Table emblem",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                BrandLogo(
+                    logoKey = cachedBranding.logoKey,
+                    logoUrl = cachedBranding.logoUrl,
+                    contentDescription = "${cachedBranding.appName} emblem",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Royal Table",
+                text = cachedBranding.appName,
                 style = MaterialTheme.typography.displayLarge,
                 color = Color.White,
                 textAlign = TextAlign.Center

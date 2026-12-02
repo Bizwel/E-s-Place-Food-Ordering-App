@@ -279,7 +279,8 @@ fun AdminOrdersTab(
     orders: List<Order>,
     onUpdateStatus: (Order, OrderStatus, String?, String?) -> Unit,
     onRefundOrder: (Order, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    brandName: String = "Royal Table"
 ) {
     var searchRef by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf("ALL") }
@@ -351,7 +352,7 @@ fun AdminOrdersTab(
             title = { Text("Receipt • ${ord.orderReference}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Royal Table • ${ord.branchName}", fontWeight = FontWeight.Bold)
+                    Text("${brandName.ifBlank { "Royal Table" }} • ${ord.branchName}", fontWeight = FontWeight.Bold)
                     Text("Guest: ${ord.customerName} (${ord.orderType})")
                     if (ord.tableNumber.isNotBlank()) Text("Table: ${ord.tableNumber}")
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))

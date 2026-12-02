@@ -328,4 +328,29 @@ test("Bootstrap admin manages financial config, menus, inventory, and immutable 
   // Audit logs are immutable even for admin
   await assertFails(admDb.collection("audit_logs").doc("log_1").update({ summary: "Altered" }));
   await assertFails(admDb.collection("audit_logs").doc("log_1").delete());
+
+  // Admin can update app name and logo in system_settings; customer cannot
+  await assertSucceeds(
+    admDb.collection("system_settings").doc("global_config").set({
+      restaurantName: "E's Place",
+      logoKey: "grill",
+      logoUrl: "https://example.com/logo.png",
+      tagline: "Luxury Grill & Dining",
+      currency: "NGN",
+      taxRatePercent: 7.5,
+      serviceChargePercent: 5.0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    custDb.collection("system_settings").doc("global_config").set({
+      restaurantName: "Hacked Name",
+      currency: "NGN",
+      taxRatePercent: 7.5,
+      serviceChargePercent: 5.0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
 });

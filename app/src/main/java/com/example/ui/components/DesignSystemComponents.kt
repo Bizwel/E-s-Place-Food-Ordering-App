@@ -43,8 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.graphics.BitmapFactory
+import android.util.Base64
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.BrandLogoPreset
 import com.example.data.QrCodeUtils
 import com.example.model.OrderStatus
 import com.example.ui.theme.ChampagneGold
@@ -63,6 +66,56 @@ import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
+
+@Composable
+fun BrandLogo(
+    logoKey: String,
+    logoUrl: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    val fallbackRes = BrandLogoPreset.fromKey(logoKey).drawableRes
+    val dataBitmap = remember(logoUrl) {
+        if (logoUrl.startsWith("data:image", ignoreCase = true)) {
+            val base64Part = logoUrl.substringAfter("base64,", "")
+            if (base64Part.isNotBlank()) {
+                runCatching {
+                    val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }.getOrNull()
+            } else null
+        } else null
+    }
+
+    when {
+        dataBitmap != null -> {
+            Image(
+                bitmap = dataBitmap,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+            )
+        }
+        logoUrl.isNotBlank() && !logoUrl.startsWith("data:image", ignoreCase = true) -> {
+            AsyncImage(
+                model = logoUrl,
+                contentDescription = contentDescription,
+                placeholder = painterResource(id = fallbackRes),
+                error = painterResource(id = fallbackRes),
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+            )
+        }
+        else -> {
+            Image(
+                painter = painterResource(id = fallbackRes),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+            )
+        }
+    }
+}
 
 @Composable
 fun FoodImage(

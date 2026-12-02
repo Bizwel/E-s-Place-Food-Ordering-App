@@ -61,6 +61,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.BrandBrandingCache
 import com.example.data.RoyalTableRepository
 import com.example.model.MenuItem
 import com.example.model.UiState
@@ -203,6 +204,15 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
 
     var selectedDish by remember { mutableStateOf<MenuItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(systemSettings) {
+        BrandBrandingCache.save(
+            context = context,
+            appName = systemSettings.restaurantName,
+            logoKey = systemSettings.logoKey,
+            logoUrl = systemSettings.logoUrl
+        )
+    }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage ?: return@LaunchedEffect
@@ -357,6 +367,9 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                                 activeTableSession = activeTableSession,
                                 effectiveRole = effectiveRole,
                                 canAccessAdmin = canAccessAdmin,
+                                brandName = systemSettings.restaurantName.ifBlank { "Royal Table" },
+                                logoKey = systemSettings.logoKey,
+                                logoUrl = systemSettings.logoUrl,
                                 onSelectBranch = { viewModel.selectBranch(it) },
                                 onOpenDish = { selectedDish = it },
                                 onToggleFavorite = { viewModel.toggleFavorite(it) },

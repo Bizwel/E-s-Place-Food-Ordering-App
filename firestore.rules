@@ -306,6 +306,8 @@ service cloud.firestore {
 
     function isValidSystemSettings(data) {
       return data.restaurantName is string && data.restaurantName.size() >= 2 && data.restaurantName.size() <= 100 &&
+             (!('logoKey' in data) || (data.logoKey is string && data.logoKey.size() <= 60)) &&
+             (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 65000)) &&
              (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
              (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 120)) &&
              (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 30)) &&

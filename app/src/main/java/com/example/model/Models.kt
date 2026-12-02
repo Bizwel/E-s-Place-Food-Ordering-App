@@ -439,6 +439,8 @@ data class AuditLog(
 data class SystemSettings(
     @DocumentId val id: String = "",
     val restaurantName: String = "Royal Table",
+    val logoKey: String = "emblem",
+    val logoUrl: String = "",
     val tagline: String = "Authentic Nigerian & Continental Fine Dining",
     val contactEmail: String = "concierge@royaltable.ng",
     val contactPhone: String = "+234 800 769 2582",

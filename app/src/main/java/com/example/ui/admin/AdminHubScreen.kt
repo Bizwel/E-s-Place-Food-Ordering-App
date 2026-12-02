@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -73,6 +75,7 @@ import com.example.model.StaffAccount
 import com.example.model.SystemSettings
 import com.example.model.UserProfile
 import com.example.model.UserRole
+import com.example.ui.components.BrandLogo
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.ChampagneGold
@@ -180,6 +183,7 @@ fun AdminHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val resolvedBrandName = systemSettings.restaurantName.ifBlank { "Royal Table" }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     IconButton(
                         onClick = onExitAdmin,
@@ -191,13 +195,23 @@ fun AdminHubScreen(
                             tint = Color.White
                         )
                     }
+                    BrandLogo(
+                        logoKey = systemSettings.logoKey,
+                        logoUrl = systemSettings.logoUrl,
+                        contentDescription = "$resolvedBrandName logo",
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Royal Table Operations",
+                            text = "$resolvedBrandName Ops",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("admin_ops_brand_title")
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             StatusPill(
@@ -425,6 +439,7 @@ private fun AdminModuleContent(
         )
         AdminModule.ORDERS -> AdminOrdersTab(
             orders = orders,
+            brandName = systemSettings.restaurantName.ifBlank { "Royal Table" },
             onUpdateStatus = onUpdateOrderStatus,
             onRefundOrder = onRefundOrder,
             modifier = modifier

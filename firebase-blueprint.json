@@ -315,6 +315,8 @@
       "type": "object",
       "properties": {
         "restaurantName": { "type": "string" },
+        "logoKey": { "type": "string" },
+        "logoUrl": { "type": "string" },
         "tagline": { "type": "string" },
         "contactEmail": { "type": "string" },
         "contactPhone": { "type": "string" },

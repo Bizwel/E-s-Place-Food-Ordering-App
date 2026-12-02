@@ -76,6 +76,7 @@ import com.example.model.MenuItem
 import com.example.model.UiState
 import com.example.model.UserRole
 import com.example.model.formatCurrency
+import com.example.ui.components.BrandLogo
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FoodImage
 import com.example.ui.components.StatusPill
@@ -104,6 +105,9 @@ fun CustomerHomeScreen(
     activeTableSession: ActiveTableSession?,
     effectiveRole: UserRole,
     canAccessAdmin: Boolean,
+    brandName: String = "Royal Table",
+    logoKey: String = "emblem",
+    logoUrl: String = "",
     onSelectBranch: (String) -> Unit,
     onOpenDish: (MenuItem) -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -119,6 +123,7 @@ fun CustomerHomeScreen(
 
     val selectedBranch = branches.firstOrNull { it.id == selectedBranchId } ?: branches.firstOrNull()
     val activeCategories = remember(categories) { categories.filter { it.active } }
+    val resolvedBrandName = brandName.ifBlank { "Royal Table" }
 
     LazyColumn(
         modifier = modifier
@@ -142,19 +147,24 @@ fun CustomerHomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_app_icon),
-                                contentDescription = "Royal Table logo",
+                            BrandLogo(
+                                logoKey = logoKey,
+                                logoUrl = logoUrl,
+                                contentDescription = "$resolvedBrandName logo",
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
+                                    .testTag("storefront_brand_logo")
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Royal Table",
+                                    text = resolvedBrandName,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = DeepPurple
+                                    color = DeepPurple,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("storefront_brand_name")
                                 )
                                 Box {
                                     Row(
