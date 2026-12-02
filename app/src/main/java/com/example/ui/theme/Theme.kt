@@ -61,7 +61,7 @@ private val RoyalDarkColorScheme = darkColorScheme(
 
 @Composable
 fun RoyalTableTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) RoyalDarkColorScheme else RoyalLightColorScheme

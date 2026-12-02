@@ -1,8 +1,5 @@
 package com.example.ui.admin
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,9 +26,8 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RateReview
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Verified
@@ -57,19 +52,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.BrandLogoPreset
-import com.example.data.encodeLogoUriToDataUrl
 import com.example.model.AuditLog
 import com.example.model.Branch
 import com.example.model.FinancialConfig
@@ -87,7 +78,6 @@ import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepPurple
-import kotlinx.coroutines.launch
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.GoldAccent
@@ -113,7 +103,7 @@ fun AdminFinanceTab(
     var showAddBank by remember { mutableStateOf(false) }
     var bankNameInput by remember { mutableStateOf("") }
     var bankCodeInput by remember { mutableStateOf("") }
-    var holderNameInput by remember { mutableStateOf("Royal Table Culinary Ltd") }
+    var holderNameInput by remember { mutableStateOf("E's Place Savory Meals Culinary Ltd") }
     var maskedAcctInput by remember { mutableStateOf("") }
     var acctTypeInput by remember { mutableStateOf("Corporate Current") }
 
@@ -516,6 +506,8 @@ fun AdminBranchesStaffTab(
     customers: List<UserProfile>,
     onSaveBranch: (Branch) -> Unit,
     onSaveStaff: (StaffAccount) -> Unit,
+    onCreateUserAccount: (String, String, String, UserRole, String, String) -> Unit,
+    onUpdateUserRole: (UserProfile, UserRole, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showAddBranch by remember { mutableStateOf(false) }
@@ -525,12 +517,16 @@ fun AdminBranchesStaffTab(
     var bPhone by remember { mutableStateOf("+234 800 769 2582") }
     var bDeliveryFeeNgn by remember { mutableStateOf("1500") }
 
-    var showAddStaff by remember { mutableStateOf(false) }
-    var sName by remember { mutableStateOf("") }
-    var sEmail by remember { mutableStateOf("") }
-    var sPhone by remember { mutableStateOf("") }
-    var sRole by remember { mutableStateOf(UserRole.ORDER_MANAGER) }
-    var sBranch by remember(branches) { mutableStateOf(branches.firstOrNull()) }
+    var showCreateUser by remember { mutableStateOf(false) }
+    var uName by remember { mutableStateOf("") }
+    var uEmail by remember { mutableStateOf("") }
+    var uPhone by remember { mutableStateOf("") }
+    var uRole by remember { mutableStateOf(UserRole.CUSTOMER) }
+    var uBranch by remember(branches) { mutableStateOf(branches.firstOrNull()) }
+
+    var editingUser by remember { mutableStateOf<UserProfile?>(null) }
+    var editRole by remember { mutableStateOf(UserRole.CUSTOMER) }
+    var editActive by remember { mutableStateOf(true) }
 
     if (showAddBranch) {
         AlertDialog(
@@ -570,61 +566,124 @@ fun AdminBranchesStaffTab(
         )
     }
 
-    if (showAddStaff) {
+    if (showCreateUser) {
         AlertDialog(
-            onDismissRequest = { showAddStaff = false },
-            title = { Text("Create Staff Role & Account") },
+            onDismissRequest = { showCreateUser = false },
+            title = { Text("Create User Account") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = sName, onValueChange = { sName = it }, label = { Text("Full Name") })
-                    OutlinedTextField(value = sEmail, onValueChange = { sEmail = it }, label = { Text("Work Email") })
-                    OutlinedTextField(value = sPhone, onValueChange = { sPhone = it }, label = { Text("Phone Number") })
-                    Text("Assign RBAC Role:", style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = uName,
+                        onValueChange = { uName = it },
+                        label = { Text("Full Name") },
+                        singleLine = true,
+                        modifier = Modifier.testTag("create_user_name_input")
+                    )
+                    OutlinedTextField(
+                        value = uEmail,
+                        onValueChange = { uEmail = it },
+                        label = { Text("Google Email Address") },
+                        singleLine = true,
+                        modifier = Modifier.testTag("create_user_email_input")
+                    )
+                    OutlinedTextField(
+                        value = uPhone,
+                        onValueChange = { uPhone = it },
+                        label = { Text("Phone Number") },
+                        singleLine = true,
+                        modifier = Modifier.testTag("create_user_phone_input")
+                    )
+                    Text("Assign Role:", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        UserRole.entries.filter { it != UserRole.CUSTOMER }.forEach { role ->
+                        UserRole.entries.forEach { role ->
                             FilterChip(
-                                selected = sRole == role,
-                                onClick = { sRole = role },
+                                selected = uRole == role,
+                                onClick = { uRole = role },
                                 label = { Text(role.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RoyalPurple, selectedLabelColor = Color.White)
                             )
                         }
                     }
+                    if (branches.isNotEmpty()) {
+                        Text("Assigned Branch:", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            branches.take(4).forEach { branch ->
+                                FilterChip(
+                                    selected = uBranch?.id == branch.id,
+                                    onClick = { uBranch = branch },
+                                    label = { Text(branch.city, style = MaterialTheme.typography.labelSmall) },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GoldAccent, selectedLabelColor = DeepPurple)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (uName.isNotBlank() && uEmail.isNotBlank()) {
+                            onCreateUserAccount(
+                                uName.trim(),
+                                uEmail.trim(),
+                                uPhone.trim(),
+                                uRole,
+                                uBranch?.id ?: "branch_vi",
+                                uBranch?.name ?: "Victoria Island Flagship"
+                            )
+                        }
+                        uName = ""
+                        uEmail = ""
+                        uPhone = ""
+                        showCreateUser = false
+                    },
+                    modifier = Modifier.testTag("confirm_create_user_button")
+                ) { Text("Create User") }
+            },
+            dismissButton = { TextButton(onClick = { showCreateUser = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (editingUser != null) {
+        val target = editingUser!!
+        AlertDialog(
+            onDismissRequest = { editingUser = null },
+            title = { Text("Manage ${target.displayName.ifBlank { target.email }}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Role:", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        UserRole.entries.forEach { role ->
+                            FilterChip(
+                                selected = editRole == role,
+                                onClick = { editRole = role },
+                                label = { Text(role.label, style = MaterialTheme.typography.labelSmall) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RoyalPurple, selectedLabelColor = Color.White)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Account Active", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = editActive,
+                            onCheckedChange = { editActive = it },
+                            colors = SwitchDefaults.colors(checkedTrackColor = RoyalPurple)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    if (sName.isNotBlank() && sEmail.isNotBlank()) {
-                        val defaultPerms = when (sRole) {
-                            UserRole.SUPER_ADMIN -> listOf("ALL_ACCESS")
-                            UserRole.RESTAURANT_OWNER -> listOf("FINANCE", "BRANCHES", "MENU", "ORDERS", "STAFF")
-                            UserRole.BRANCH_MANAGER -> listOf("BRANCH_OPS", "MENU", "QR_TABLES", "INVENTORY")
-                            UserRole.ORDER_MANAGER -> listOf("ORDERS", "DISPATCH")
-                            UserRole.KITCHEN_STAFF -> listOf("KDS_VIEW", "KDS_PREP")
-                            UserRole.CASHIER -> listOf("POS", "RECEIPTS")
-                            UserRole.DELIVERY_PERSONNEL -> listOf("DELIVERY_UPDATES")
-                            UserRole.CUSTOMER -> emptyList()
-                        }
-                        onSaveStaff(
-                            StaffAccount(
-                                name = sName.trim(),
-                                email = sEmail.trim(),
-                                phone = sPhone.trim(),
-                                role = sRole.name,
-                                branchId = sBranch?.id ?: "branch_vi",
-                                branchName = sBranch?.name ?: "Victoria Island Flagship",
-                                permissions = defaultPerms,
-                                active = true
-                            )
-                        )
-                    }
-                    sName = ""
-                    sEmail = ""
-                    sPhone = ""
-                    showAddStaff = false
-                }) { Text("Create Staff") }
+                    onUpdateUserRole(target, editRole, editActive)
+                    editingUser = null
+                }) { Text("Save Role") }
             },
-            dismissButton = { TextButton(onClick = { showAddStaff = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { editingUser = null }) { Text("Cancel") } }
         )
     }
 
@@ -683,7 +742,14 @@ fun AdminBranchesStaffTab(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Staff & RBAC (${staffAccounts.size})", style = MaterialTheme.typography.headlineSmall, color = DeepPurple)
                 }
-                Button(onClick = { showAddStaff = true }, colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple)) {
+                Button(
+                    onClick = {
+                        uRole = UserRole.ORDER_MANAGER
+                        showCreateUser = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple),
+                    modifier = Modifier.testTag("admin_add_staff_button")
+                ) {
                     Text("+ Staff")
                 }
             }
@@ -724,14 +790,37 @@ fun AdminBranchesStaffTab(
 
         item {
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Registered Customer Accounts (${customers.size})", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("All User Accounts (${customers.size})", style = MaterialTheme.typography.titleMedium, color = DeepPurple)
+                Button(
+                    onClick = {
+                        uRole = UserRole.CUSTOMER
+                        showCreateUser = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple),
+                    modifier = Modifier.testTag("admin_create_user_button")
+                ) {
+                    Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Create User")
+                }
+            }
         }
 
-        items(customers.take(20), key = { it.id }) { cust ->
+        items(customers.take(40), key = { it.id }) { cust ->
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.clickable {
+                    editingUser = cust
+                    editRole = UserRole.fromRaw(cust.role)
+                    editActive = cust.active
+                }
             ) {
                 Row(
                     modifier = Modifier
@@ -743,10 +832,13 @@ fun AdminBranchesStaffTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(cust.displayName.ifBlank { "Royal Guest" }, style = MaterialTheme.typography.titleSmall)
                         Text(cust.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!cust.active) {
+                            Text("Suspended", style = MaterialTheme.typography.labelSmall, color = ErrorCrimson)
+                        }
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         StatusPill(UserRole.fromRaw(cust.role).label, LightPurple, DeepPurple)
-                        Text("${cust.loyaltyPoints} pts", style = MonoNumericStyle, color = DeepPurple)
+                        Text("${cust.loyaltyPoints} pts • Tap to edit", style = MonoNumericStyle, color = DeepPurple)
                     }
                 }
             }
@@ -761,17 +853,9 @@ fun AdminReviewsAuditSettingsTab(
     auditLogs: List<AuditLog>,
     onUpdateSettings: (SystemSettings) -> Unit,
     onReplyToReview: (String, String, Boolean) -> Unit,
+    onOpenBrandSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var nameInput by remember(settings) { mutableStateOf(settings.restaurantName) }
-    var taglineInput by remember(settings) { mutableStateOf(settings.tagline) }
-    var logoKeyInput by remember(settings) { mutableStateOf(settings.logoKey.ifBlank { "emblem" }) }
-    var logoUrlInput by remember(settings) { mutableStateOf(settings.logoUrl) }
-    var logoPickError by remember { mutableStateOf<String?>(null) }
-
     var phoneInput by remember(settings) { mutableStateOf(settings.contactPhone) }
     var taxInput by remember(settings) { mutableStateOf(settings.taxRatePercent.toString()) }
     var serviceInput by remember(settings) { mutableStateOf(settings.serviceChargePercent.toString()) }
@@ -782,22 +866,6 @@ fun AdminReviewsAuditSettingsTab(
 
     var replyTarget by remember { mutableStateOf<Review?>(null) }
     var replyText by remember { mutableStateOf("") }
-
-    val pickLogoMedia = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val encoded = encodeLogoUriToDataUrl(context, uri)
-                if (encoded != null) {
-                    logoUrlInput = encoded
-                    logoPickError = null
-                } else {
-                    logoPickError = "Unable to process selected image. Please try a smaller photo."
-                }
-            }
-        }
-    }
 
     if (replyTarget != null) {
         AlertDialog(
@@ -827,237 +895,60 @@ fun AdminReviewsAuditSettingsTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // App Name & Brand Logo Customization
+        // Brand Identity Summary Shortcut to AdminSettingsScreen
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Image, contentDescription = null, tint = GoldAccent)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("App Name & Brand Logo", style = MaterialTheme.typography.headlineSmall, color = DeepPurple)
-            }
-        }
-        item {
-            val previewName = nameInput.trim().ifBlank { "Royal Table" }
-            val hasUploadedPhoto = logoUrlInput.startsWith("data:image", ignoreCase = true)
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, ChampagneGold)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Live Brand Preview
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = LightPurple.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, ChampagneGold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
+                        BrandLogo(
+                            logoKey = settings.logoKey,
+                            logoUrl = settings.logoUrl,
+                            contentDescription = "${settings.restaurantName} logo",
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
+                                .size(48.dp)
+                                .clip(CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = settings.restaurantName.ifBlank { "E's Place Savory Meals" },
+                                style = MaterialTheme.typography.titleMedium,
                                 color = DeepPurple,
-                                border = BorderStroke(2.dp, GoldAccent),
-                                modifier = Modifier.size(56.dp)
-                            ) {
-                                BrandLogo(
-                                    logoKey = logoKeyInput,
-                                    logoUrl = logoUrlInput,
-                                    contentDescription = "$previewName logo preview",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Live Brand Preview", style = MaterialTheme.typography.labelSmall, color = RoyalPurple, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = previewName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = DeepPurple,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (taglineInput.isNotBlank()) {
-                                    Text(
-                                        text = taglineInput,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = nameInput,
-                        onValueChange = { nameInput = it },
-                        label = { Text("App / Restaurant Name") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("admin_app_name_input")
-                    )
-
-                    Text("Built-in Logo Presets", style = MaterialTheme.typography.labelMedium, color = DeepPurple, fontWeight = FontWeight.SemiBold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(BrandLogoPreset.entries, key = { it.key }) { preset ->
-                            val selected = logoUrlInput.isBlank() && logoKeyInput.equals(preset.key, ignoreCase = true)
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) LightPurple else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) RoyalPurple else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier
-                                    .clickable {
-                                        logoKeyInput = preset.key
-                                        logoUrlInput = ""
-                                        logoPickError = null
-                                    }
-                                    .testTag("admin_logo_preset_${preset.key}")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    BrandLogo(
-                                        logoKey = preset.key,
-                                        logoUrl = "",
-                                        contentDescription = preset.label,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = preset.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selected) DeepPurple else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            pickLogoMedia.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        },
+                            Text(
+                                text = "Edit restaurant name & brand logo",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = onOpenBrandSettings,
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple),
                         modifier = Modifier
-                            .fillMaxWidth()
                             .height(48.dp)
-                            .testTag("admin_pick_logo_button")
+                            .testTag("open_brand_settings_button")
                     ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Upload Logo Photo from Gallery")
-                    }
-
-                    if (hasUploadedPhoto) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SuccessContainer,
-                            border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Custom uploaded photo active",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = SuccessGreen,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                TextButton(
-                                    onClick = { logoUrlInput = "" },
-                                    modifier = Modifier.testTag("admin_clear_uploaded_logo_button")
-                                ) {
-                                    Text("Clear")
-                                }
-                            }
-                        }
-                    } else {
-                        OutlinedTextField(
-                            value = logoUrlInput,
-                            onValueChange = {
-                                logoUrlInput = it
-                                logoPickError = null
-                            },
-                            label = { Text("Custom Logo HTTPS URL (optional)") },
-                            placeholder = { Text("https://example.com/logo.png") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("admin_logo_url_input")
-                        )
-                    }
-
-                    if (!logoPickError.isNullOrBlank()) {
-                        Text(
-                            text = logoPickError.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ErrorCrimson
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                nameInput = "Royal Table"
-                                logoKeyInput = "emblem"
-                                logoUrlInput = ""
-                                logoPickError = null
-                                onUpdateSettings(
-                                    settings.copy(
-                                        restaurantName = "Royal Table",
-                                        logoKey = "emblem",
-                                        logoUrl = ""
-                                    )
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("admin_reset_branding_button")
-                        ) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Reset Default")
-                        }
-                        Button(
-                            onClick = {
-                                onUpdateSettings(
-                                    settings.copy(
-                                        restaurantName = previewName,
-                                        tagline = taglineInput.trim(),
-                                        logoKey = logoKeyInput.ifBlank { "emblem" },
-                                        logoUrl = logoUrlInput.trim()
-                                    )
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = RoyalPurple),
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .height(48.dp)
-                                .testTag("admin_save_branding_button")
-                        ) {
-                            Text("Apply Name & Logo", fontWeight = FontWeight.Bold)
-                        }
+                        Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Customize")
                     }
                 }
             }
@@ -1078,8 +969,6 @@ fun AdminReviewsAuditSettingsTab(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text("Brand Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = taglineInput, onValueChange = { taglineInput = it }, label = { Text("Tagline") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = phoneInput, onValueChange = { phoneInput = it }, label = { Text("Concierge Phone") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(value = taxInput, onValueChange = { taxInput = it }, label = { Text("VAT %") }, modifier = Modifier.weight(1f))
@@ -1094,11 +983,7 @@ fun AdminReviewsAuditSettingsTab(
                         onClick = {
                             onUpdateSettings(
                                 settings.copy(
-                                    restaurantName = nameInput.trim().ifBlank { "Royal Table" },
-                                    tagline = taglineInput.trim(),
                                     contactPhone = phoneInput.trim(),
-                                    logoKey = logoKeyInput.ifBlank { "emblem" },
-                                    logoUrl = logoUrlInput.trim(),
                                     taxRatePercent = taxInput.toDoubleOrNull() ?: 7.5,
                                     serviceChargePercent = serviceInput.toDoubleOrNull() ?: 5.0,
                                     autoAcceptOrders = autoAccept,

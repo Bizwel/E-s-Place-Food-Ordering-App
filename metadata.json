@@ -1,5 +1,5 @@
 {
-  "name": "Royal Table",
+  "name": "E's Place Savory Meals",
   "description": "Enterprise food ordering, QR table dining, payment configuration, and restaurant management platform.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

@@ -80,6 +80,11 @@ import com.example.ui.components.BrandLogo
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FoodImage
 import com.example.ui.components.StatusPill
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import com.example.ui.theme.BrandWhite
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ErrorContainer
@@ -87,9 +92,17 @@ import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPink
 import com.example.ui.theme.LightPurple
+import com.example.ui.theme.MenuCardBorder
+import com.example.ui.theme.MenuListBackground
 import com.example.ui.theme.MonoNumericStyle
+import com.example.ui.theme.PriceBadgeBackground
+import com.example.ui.theme.PrimaryText
+import com.example.ui.theme.PurplePatchSoft
+import com.example.ui.theme.PurplePatchVivid
 import com.example.ui.theme.RoyalPurple
+import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SoftPink
+import com.example.ui.theme.SubtleBorder
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 import com.example.viewmodel.ActiveTableSession
@@ -105,7 +118,7 @@ fun CustomerHomeScreen(
     activeTableSession: ActiveTableSession?,
     effectiveRole: UserRole,
     canAccessAdmin: Boolean,
-    brandName: String = "Royal Table",
+    brandName: String = "E's Place Savory Meals",
     logoKey: String = "emblem",
     logoUrl: String = "",
     onSelectBranch: (String) -> Unit,
@@ -115,6 +128,8 @@ fun CustomerHomeScreen(
     onOpenQrScanner: () -> Unit,
     onClearTableSession: () -> Unit,
     onOpenAdminPortal: () -> Unit,
+    onAdminLoginClick: () -> Unit = onOpenAdminPortal,
+    onGeneralLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -123,18 +138,74 @@ fun CustomerHomeScreen(
 
     val selectedBranch = branches.firstOrNull { it.id == selectedBranchId } ?: branches.firstOrNull()
     val activeCategories = remember(categories) { categories.filter { it.active } }
-    val resolvedBrandName = brandName.ifBlank { "Royal Table" }
+    val resolvedBrandName = brandName.ifBlank { "E's Place Savory Meals" }
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 28.dp)
+            .background(MenuListBackground)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            PurplePatchVivid.copy(alpha = 0.18f),
+                            PurplePatchSoft.copy(alpha = 0.55f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.92f, size.height * 0.22f),
+                        radius = size.minDimension * 0.62f
+                    ),
+                    radius = size.minDimension * 0.62f,
+                    center = Offset(size.width * 0.92f, size.height * 0.22f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            PurplePatchSoft.copy(alpha = 0.78f),
+                            LightPurple.copy(alpha = 0.42f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.08f, size.height * 0.52f),
+                        radius = size.minDimension * 0.66f
+                    ),
+                    radius = size.minDimension * 0.66f,
+                    center = Offset(size.width * 0.08f, size.height * 0.52f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            RoyalPurple.copy(alpha = 0.13f),
+                            PurplePatchVivid.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.86f, size.height * 0.80f),
+                        radius = size.minDimension * 0.64f
+                    ),
+                    radius = size.minDimension * 0.64f,
+                    center = Offset(size.width * 0.86f, size.height * 0.80f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            SoftPink.copy(alpha = 0.45f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.20f, size.height * 0.92f),
+                        radius = size.minDimension * 0.46f
+                    ),
+                    radius = size.minDimension * 0.46f,
+                    center = Offset(size.width * 0.20f, size.height * 0.92f)
+                )
+            }
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 28.dp)
+        ) {
         // Brand Header + Branch Selector + Cart / Admin Quick Access
         item {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = BrandWhite.copy(alpha = 0.96f),
                 shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -212,35 +283,36 @@ fun CustomerHomeScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (canAccessAdmin) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = LightPurple,
-                                    modifier = Modifier
-                                        .clickable(onClick = onOpenAdminPortal)
-                                        .testTag("open_admin_portal_chip")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AdminPanelSettings,
-                                            contentDescription = "Operations Portal",
-                                            tint = RoyalPurple,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (effectiveRole.isStaffRole) "Ops" else "Admin",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DeepPurple
-                                        )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (canAccessAdmin) LightPurple else PriceBadgeBackground,
+                                border = BorderStroke(1.dp, if (canAccessAdmin) RoyalPurple.copy(alpha = 0.25f) else SubtleBorder),
+                                modifier = Modifier
+                                    .clickable {
+                                        if (canAccessAdmin) onOpenAdminPortal() else onAdminLoginClick()
                                     }
+                                    .testTag("open_admin_portal_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AdminPanelSettings,
+                                        contentDescription = if (canAccessAdmin) "Admin Portal" else "Admin Login",
+                                        tint = RoyalPurple,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (canAccessAdmin) "Admin" else "Admin Login",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DeepPurple
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
                             }
+                            Spacer(modifier = Modifier.width(4.dp))
 
                             IconButton(
                                 onClick = onOpenQrScanner,
@@ -315,6 +387,77 @@ fun CustomerHomeScreen(
                             .fillMaxWidth()
                             .testTag("menu_search_input")
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = LightPurple.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, SubtleBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clickable(onClick = onGeneralLoginClick)
+                                .testTag("main_general_login_chip")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = "General Login",
+                                    tint = RoyalPurple,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "General Login",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DeepPurple
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (canAccessAdmin) RoyalPurple else PriceBadgeBackground,
+                            border = BorderStroke(1.dp, RoyalPurple.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clickable {
+                                    if (canAccessAdmin) onOpenAdminPortal() else onAdminLoginClick()
+                                }
+                                .testTag("main_admin_login_chip")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = if (canAccessAdmin) "Admin Portal" else "Admin Login",
+                                    tint = if (canAccessAdmin) GoldAccent else RoyalPurple,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (canAccessAdmin) "Admin Portal" else "Admin Login",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canAccessAdmin) Color.White else DeepPurple
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -376,7 +519,7 @@ fun CustomerHomeScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_banner),
-                        contentDescription = "Royal Table Feast Promo",
+                        contentDescription = "E's Place Savory Meals Feast Promo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -619,6 +762,7 @@ fun CustomerHomeScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -656,8 +800,9 @@ private fun FeaturedDishCard(
             .clickable(onClick = onClick)
             .testTag("featured_dish_${dish.id}"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        colors = CardDefaults.cardColors(containerColor = BrandWhite),
+        border = BorderStroke(1.dp, MenuCardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
             Box(
@@ -710,6 +855,7 @@ private fun FeaturedDishCard(
                 Text(
                     text = dish.name,
                     style = MaterialTheme.typography.titleSmall,
+                    color = PrimaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -719,11 +865,19 @@ private fun FeaturedDishCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = formatCurrency(dish.effectivePriceKobo),
-                        style = MonoNumericStyle,
-                        color = DeepPurple
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = PriceBadgeBackground,
+                        border = BorderStroke(1.dp, SubtleBorder)
+                    ) {
+                        Text(
+                            text = formatCurrency(dish.effectivePriceKobo),
+                            style = MonoNumericStyle,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepPurple,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Star,
@@ -758,8 +912,9 @@ fun MenuDishCard(
             .clickable(onClick = onClick)
             .testTag("menu_dish_card_${dish.id}"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        colors = CardDefaults.cardColors(containerColor = BrandWhite),
+        border = BorderStroke(1.dp, MenuCardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -820,7 +975,7 @@ fun MenuDishCard(
                 Text(
                     text = dish.name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = PrimaryText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -828,7 +983,7 @@ fun MenuDishCard(
                 Text(
                     text = dish.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = SecondaryText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -838,19 +993,27 @@ fun MenuDishCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = formatCurrency(dish.effectivePriceKobo),
-                                style = MonoNumericStyle,
-                                color = DeepPurple
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = PriceBadgeBackground,
+                                border = BorderStroke(1.dp, SubtleBorder)
+                            ) {
+                                Text(
+                                    text = formatCurrency(dish.effectivePriceKobo),
+                                    style = MonoNumericStyle,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepPurple,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                             if (dish.promoPriceKobo in 1 until dish.regularPriceKobo) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = formatCurrency(dish.regularPriceKobo),
                                     style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = SecondaryText
                                 )
                             }
                         }

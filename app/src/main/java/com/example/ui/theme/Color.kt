@@ -15,10 +15,15 @@ val ChampagneGold = Color(0xFFE8D49A)
 val DarkGold = Color(0xFF9A7B16)
 
 val BrandWhite = Color(0xFFFFFFFF)
-val BrandBackground = Color(0xFFFAF8FC)
+val BrandBackground = Color(0xFFF6F0FD)
+val MenuListBackground = Color(0xFFF3ECFC)
+val PurplePatchSoft = Color(0xFFE3D2FA)
+val PurplePatchVivid = Color(0xFF9E62EA)
+val PriceBadgeBackground = Color(0xFFFAF7FF)
 val PrimaryText = Color(0xFF27212D)
 val SecondaryText = Color(0xFF77717D)
-val SubtleBorder = Color(0xFFE6DFF0)
+val SubtleBorder = Color(0xFFE2D4F5)
+val MenuCardBorder = Color(0xFFE5D8F6)
 
 // Semantic Status Tokens
 val SuccessGreen = Color(0xFF1B8A5A)

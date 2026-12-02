@@ -43,7 +43,7 @@ object QrCodeUtils {
     fun parseQrPayload(raw: String): QrScanOutcome {
         val trimmed = raw.trim()
         if (trimmed.isBlank()) {
-            return QrScanOutcome.Invalid("QR code is empty. Scan a Royal Table QR code or enter a code manually.")
+            return QrScanOutcome.Invalid("QR code is empty. Scan an E's Place Savory Meals QR code or enter a code manually.")
         }
         val parts = trimmed.split(":")
         return when {
@@ -71,7 +71,7 @@ object QrCodeUtils {
             trimmed.startsWith("RT-", ignoreCase = true) -> {
                 QrScanOutcome.OrderTracking(trimmed.uppercase(), trimmed)
             }
-            else -> QrScanOutcome.Invalid("Unrecognized QR code \"$trimmed\". Expected a Royal Table table, menu, promo, or order code.")
+            else -> QrScanOutcome.Invalid("Unrecognized QR code \"$trimmed\". Expected an E's Place Savory Meals table, menu, promo, or order code.")
         }
     }
 }

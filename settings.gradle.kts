@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Royal Table"
+rootProject.name = "E's Place Savory Meals"
 
 include(":app")

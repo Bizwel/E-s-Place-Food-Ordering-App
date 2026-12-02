@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.RestaurantMenu
@@ -83,6 +84,7 @@ import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPurple
 import com.example.ui.theme.RoyalPurple
+import com.example.viewmodel.AdminSettingsViewModel
 
 enum class AdminModule(val title: String, val shortLabel: String, val icon: ImageVector) {
     OVERVIEW("Overview", "Overview", Icons.Rounded.Analytics),
@@ -92,6 +94,7 @@ enum class AdminModule(val title: String, val shortLabel: String, val icon: Imag
     FINANCE("Finance", "Finance", Icons.Rounded.AccountBalance),
     STOCK_PROMOS("Stock & Promos", "Stock", Icons.Rounded.Inventory2),
     BRANCHES_RBAC("Branches & RBAC", "RBAC", Icons.Rounded.Storefront),
+    BRAND_SETTINGS("Brand & Logo", "Brand", Icons.Rounded.Palette),
     SETTINGS_AUDIT("Settings & Audit", "Settings", Icons.Rounded.Settings)
 }
 
@@ -134,6 +137,7 @@ fun AdminHubScreen(
     reviews: List<Review>,
     auditLogs: List<AuditLog>,
     systemSettings: SystemSettings,
+    adminSettingsViewModel: AdminSettingsViewModel,
     onSwitchRolePreview: (UserRole?) -> Unit,
     onUpdateOrderStatus: (Order, OrderStatus, String?, String?) -> Unit,
     onRefundOrder: (Order, String) -> Unit,
@@ -145,8 +149,11 @@ fun AdminHubScreen(
     onSaveFinancialConfig: (FinancialConfig) -> Unit,
     onSaveBranch: (Branch) -> Unit,
     onSaveStaff: (StaffAccount) -> Unit,
+    onCreateUserAccount: (String, String, String, UserRole, String, String) -> Unit,
+    onUpdateUserRole: (UserProfile, UserRole, Boolean) -> Unit,
     onUpdateSettings: (SystemSettings) -> Unit,
     onReplyToReview: (String, String, Boolean) -> Unit,
+    onOpenBrandSettings: () -> Unit,
     onExitAdmin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -183,7 +190,7 @@ fun AdminHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val resolvedBrandName = systemSettings.restaurantName.ifBlank { "Royal Table" }
+                val resolvedBrandName = systemSettings.restaurantName.ifBlank { "E's Place Savory Meals" }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     IconButton(
                         onClick = onExitAdmin,
@@ -318,6 +325,7 @@ fun AdminHubScreen(
                         reviews = reviews,
                         auditLogs = auditLogs,
                         systemSettings = systemSettings,
+                        adminSettingsViewModel = adminSettingsViewModel,
                         onUpdateOrderStatus = onUpdateOrderStatus,
                         onRefundOrder = onRefundOrder,
                         onSaveMenuItem = onSaveMenuItem,
@@ -328,8 +336,11 @@ fun AdminHubScreen(
                         onSaveFinancialConfig = onSaveFinancialConfig,
                         onSaveBranch = onSaveBranch,
                         onSaveStaff = onSaveStaff,
+                        onCreateUserAccount = onCreateUserAccount,
+                        onUpdateUserRole = onUpdateUserRole,
                         onUpdateSettings = onUpdateSettings,
                         onReplyToReview = onReplyToReview,
+                        onOpenBrandSettings = onOpenBrandSettings,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -378,6 +389,7 @@ fun AdminHubScreen(
                         reviews = reviews,
                         auditLogs = auditLogs,
                         systemSettings = systemSettings,
+                        adminSettingsViewModel = adminSettingsViewModel,
                         onUpdateOrderStatus = onUpdateOrderStatus,
                         onRefundOrder = onRefundOrder,
                         onSaveMenuItem = onSaveMenuItem,
@@ -388,8 +400,11 @@ fun AdminHubScreen(
                         onSaveFinancialConfig = onSaveFinancialConfig,
                         onSaveBranch = onSaveBranch,
                         onSaveStaff = onSaveStaff,
+                        onCreateUserAccount = onCreateUserAccount,
+                        onUpdateUserRole = onUpdateUserRole,
                         onUpdateSettings = onUpdateSettings,
                         onReplyToReview = onReplyToReview,
+                        onOpenBrandSettings = onOpenBrandSettings,
                         modifier = Modifier.weight(1f).fillMaxWidth()
                     )
                 }
@@ -415,6 +430,7 @@ private fun AdminModuleContent(
     reviews: List<Review>,
     auditLogs: List<AuditLog>,
     systemSettings: SystemSettings,
+    adminSettingsViewModel: AdminSettingsViewModel,
     onUpdateOrderStatus: (Order, OrderStatus, String?, String?) -> Unit,
     onRefundOrder: (Order, String) -> Unit,
     onSaveMenuItem: (MenuItem) -> Unit,
@@ -425,8 +441,11 @@ private fun AdminModuleContent(
     onSaveFinancialConfig: (FinancialConfig) -> Unit,
     onSaveBranch: (Branch) -> Unit,
     onSaveStaff: (StaffAccount) -> Unit,
+    onCreateUserAccount: (String, String, String, UserRole, String, String) -> Unit,
+    onUpdateUserRole: (UserProfile, UserRole, Boolean) -> Unit,
     onUpdateSettings: (SystemSettings) -> Unit,
     onReplyToReview: (String, String, Boolean) -> Unit,
+    onOpenBrandSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     when (module) {
@@ -439,7 +458,7 @@ private fun AdminModuleContent(
         )
         AdminModule.ORDERS -> AdminOrdersTab(
             orders = orders,
-            brandName = systemSettings.restaurantName.ifBlank { "Royal Table" },
+            brandName = systemSettings.restaurantName.ifBlank { "E's Place Savory Meals" },
             onUpdateStatus = onUpdateOrderStatus,
             onRefundOrder = onRefundOrder,
             modifier = modifier
@@ -478,6 +497,13 @@ private fun AdminModuleContent(
             customers = customers,
             onSaveBranch = onSaveBranch,
             onSaveStaff = onSaveStaff,
+            onCreateUserAccount = onCreateUserAccount,
+            onUpdateUserRole = onUpdateUserRole,
+            modifier = modifier
+        )
+        AdminModule.BRAND_SETTINGS -> AdminSettingsScreen(
+            viewModel = adminSettingsViewModel,
+            showTopBar = false,
             modifier = modifier
         )
         AdminModule.SETTINGS_AUDIT -> AdminReviewsAuditSettingsTab(
@@ -486,6 +512,7 @@ private fun AdminModuleContent(
             auditLogs = auditLogs,
             onUpdateSettings = onUpdateSettings,
             onReplyToReview = onReplyToReview,
+            onOpenBrandSettings = onOpenBrandSettings,
             modifier = modifier
         )
     }

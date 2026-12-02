@@ -362,6 +362,23 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "pointsDelta", "reason", "createdAt"]
+    },
+    "RoleInvite": {
+      "title": "RoleInvite",
+      "description": "Admin-provisioned user account role assignment keyed by normalized email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string" },
+        "assignedBranchId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -432,6 +449,10 @@
     "/system_settings/{settingId}": {
       "schema": { "$ref": "#/entities/SystemSettings" },
       "description": "Global restaurant configuration."
+    },
+    "/role_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoleInvite" },
+      "description": "Admin-provisioned user role assignments claimed on sign-in."
     }
   }
 }

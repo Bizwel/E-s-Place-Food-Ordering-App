@@ -273,7 +273,7 @@ fun QrScannerScreen(
                                     .padding(12.dp)
                             ) {
                                 Text(
-                                    "Point camera at Royal Table QR Code",
+                                    "Point camera at E's Place Savory Meals QR Code",
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)

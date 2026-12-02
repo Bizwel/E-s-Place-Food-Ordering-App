@@ -172,7 +172,7 @@ fun AdminOverviewTab(
                         }
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/csv"
-                            putExtra(Intent.EXTRA_SUBJECT, "Royal Table Sales Report")
+                            putExtra(Intent.EXTRA_SUBJECT, "E's Place Savory Meals Sales Report")
                             putExtra(Intent.EXTRA_TEXT, csv)
                         }
                         context.startActivity(Intent.createChooser(sendIntent, "Export CSV Report"))
@@ -280,7 +280,7 @@ fun AdminOrdersTab(
     onUpdateStatus: (Order, OrderStatus, String?, String?) -> Unit,
     onRefundOrder: (Order, String) -> Unit,
     modifier: Modifier = Modifier,
-    brandName: String = "Royal Table"
+    brandName: String = "E's Place Savory Meals"
 ) {
     var searchRef by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf("ALL") }
@@ -352,7 +352,7 @@ fun AdminOrdersTab(
             title = { Text("Receipt • ${ord.orderReference}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${brandName.ifBlank { "Royal Table" }} • ${ord.branchName}", fontWeight = FontWeight.Bold)
+                    Text("${brandName.ifBlank { "E's Place Savory Meals" }} • ${ord.branchName}", fontWeight = FontWeight.Bold)
                     Text("Guest: ${ord.customerName} (${ord.orderType})")
                     if (ord.tableNumber.isNotBlank()) Text("Table: ${ord.tableNumber}")
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))

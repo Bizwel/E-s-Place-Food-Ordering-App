@@ -61,13 +61,16 @@ import com.example.model.Review
 import com.example.model.formatCurrency
 import com.example.ui.components.FoodImage
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.BrandWhite
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPink
 import com.example.ui.theme.LightPurple
 import com.example.ui.theme.MonoNumericStyle
+import com.example.ui.theme.PriceBadgeBackground
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.SoftPink
+import com.example.ui.theme.SubtleBorder
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
 
@@ -125,7 +128,7 @@ fun DishDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = BrandWhite
     ) {
         Column(
             modifier = Modifier
@@ -288,11 +291,19 @@ fun DishDetailSheet(
                             )
                             Text(text = extraName, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(
-                            text = "+${formatCurrency(priceKobo)}",
-                            style = MonoNumericStyle,
-                            color = DeepPurple
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = PriceBadgeBackground,
+                            border = BorderStroke(1.dp, SubtleBorder)
+                        ) {
+                            Text(
+                                text = "+${formatCurrency(priceKobo)}",
+                                style = MonoNumericStyle,
+                                fontWeight = FontWeight.Bold,
+                                color = DeepPurple,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
             }

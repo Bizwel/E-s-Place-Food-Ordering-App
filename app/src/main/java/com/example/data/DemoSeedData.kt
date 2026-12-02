@@ -474,7 +474,7 @@ object DemoSeedData {
 
     val defaultSettings = SystemSettings(
         id = "global_config",
-        restaurantName = "Royal Table",
+        restaurantName = "E's Place Savory Meals",
         tagline = "Authentic Nigerian & Continental Fine Dining",
         contactEmail = "concierge@royaltable.ng",
         contactPhone = "+234 800 769 2582",

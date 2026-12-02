@@ -44,7 +44,7 @@ object BrandBrandingCache {
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_APP_NAME, appName.ifBlank { "Royal Table" })
+            .putString(KEY_APP_NAME, appName.ifBlank { "E's Place Savory Meals" })
             .putString(KEY_LOGO_KEY, logoKey.ifBlank { "emblem" })
             .putString(KEY_LOGO_URL, logoUrl)
             .apply()
@@ -52,8 +52,14 @@ object BrandBrandingCache {
 
     fun load(context: Context): CachedBranding {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val rawName = prefs.getString(KEY_APP_NAME, "E's Place Savory Meals").orEmpty()
+        val resolvedName = if (rawName.isBlank() || rawName == "Royal Table") {
+            "E's Place Savory Meals"
+        } else {
+            rawName
+        }
         return CachedBranding(
-            appName = prefs.getString(KEY_APP_NAME, "Royal Table").orEmpty().ifBlank { "Royal Table" },
+            appName = resolvedName,
             logoKey = prefs.getString(KEY_LOGO_KEY, "emblem").orEmpty().ifBlank { "emblem" },
             logoUrl = prefs.getString(KEY_LOGO_URL, "").orEmpty()
         )

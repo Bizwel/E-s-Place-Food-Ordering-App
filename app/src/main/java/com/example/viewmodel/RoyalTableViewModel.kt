@@ -32,6 +32,7 @@ import com.example.model.UserProfile
 import com.example.model.UserRole
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +40,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,6 +64,7 @@ data class CheckoutTotals(
     val totalKobo: Long = 0L
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoyalTableViewModel(
     private val repository: RoyalTableRepository,
     val currentUserId: String,
@@ -70,7 +74,7 @@ class RoyalTableViewModel(
 ) : ViewModel() {
 
     val isBootstrapAdmin: Boolean =
-        isEmailVerified && userEmail.equals(RoyalTableRepository.BOOTSTRAP_ADMIN_EMAIL, ignoreCase = true)
+        isEmailVerified && RoyalTableRepository.isBootstrapAdminEmail(userEmail)
 
     private val _selectedBranchId = MutableStateFlow("branch_vi")
     val selectedBranchId: StateFlow<String> = _selectedBranchId.asStateFlow()
@@ -183,65 +187,66 @@ class RoyalTableViewModel(
     val customerOrders: StateFlow<UiState<List<Order>>> = repository.observeCustomerOrders(currentUserId)
         .toUiState("Unable to load your orders.")
 
-    // Admin-scoped streams (strictly attached only for bootstrap admin session)
-    val allOrders: StateFlow<List<Order>> = if (isBootstrapAdmin) {
-        repository.observeAllOrders()
-            .catch { emit(emptyList()) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-    } else {
-        MutableStateFlow<List<Order>>(emptyList()).asStateFlow()
-    }
+    private val hasFullAdminAccess: StateFlow<Boolean> = userProfile
+        .map { profile ->
+            isBootstrapAdmin ||
+                (profile?.active == true && profile.role in setOf(UserRole.SUPER_ADMIN.name, UserRole.RESTAURANT_OWNER.name))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), isBootstrapAdmin)
 
-    val inventoryItems: StateFlow<List<InventoryItem>> = if (isBootstrapAdmin) {
-        repository.observeInventory()
-            .map { it.ifEmpty { DemoSeedData.inventory } }
-            .catch { emit(DemoSeedData.inventory) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DemoSeedData.inventory)
-    } else {
-        MutableStateFlow<List<InventoryItem>>(emptyList()).asStateFlow()
-    }
+    // Admin-scoped streams (attached for bootstrap admins and verified Super Admin / Owner accounts)
+    val allOrders: StateFlow<List<Order>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeAllOrders().catch { emit(emptyList()) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val financialConfigs: StateFlow<List<FinancialConfig>> = if (isBootstrapAdmin) {
-        repository.observeFinancialConfigs()
-            .map { it.ifEmpty { DemoSeedData.financialConfigs } }
-            .catch { emit(DemoSeedData.financialConfigs) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DemoSeedData.financialConfigs)
-    } else {
-        MutableStateFlow<List<FinancialConfig>>(DemoSeedData.financialConfigs.filter { it.configType == "GATEWAY" }).asStateFlow()
-    }
+    val inventoryItems: StateFlow<List<InventoryItem>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeInventory().map { it.ifEmpty { DemoSeedData.inventory } }.catch { emit(DemoSeedData.inventory) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), if (isBootstrapAdmin) DemoSeedData.inventory else emptyList())
 
-    val paymentRecords: StateFlow<List<PaymentRecord>> = if (isBootstrapAdmin) {
-        repository.observePayments()
-            .catch { emit(emptyList()) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-    } else {
-        MutableStateFlow<List<PaymentRecord>>(emptyList()).asStateFlow()
-    }
+    val financialConfigs: StateFlow<List<FinancialConfig>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeFinancialConfigs().map { it.ifEmpty { DemoSeedData.financialConfigs } }.catch { emit(DemoSeedData.financialConfigs) }
+            else flowOf(DemoSeedData.financialConfigs.filter { it.configType == "GATEWAY" })
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000L),
+            if (isBootstrapAdmin) DemoSeedData.financialConfigs else DemoSeedData.financialConfigs.filter { it.configType == "GATEWAY" }
+        )
 
-    val staffAccounts: StateFlow<List<StaffAccount>> = if (isBootstrapAdmin) {
-        repository.observeStaffAccounts()
-            .map { it.ifEmpty { DemoSeedData.staffAccounts } }
-            .catch { emit(DemoSeedData.staffAccounts) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DemoSeedData.staffAccounts)
-    } else {
-        MutableStateFlow<List<StaffAccount>>(emptyList()).asStateFlow()
-    }
+    val paymentRecords: StateFlow<List<PaymentRecord>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observePayments().catch { emit(emptyList()) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val allCustomers: StateFlow<List<UserProfile>> = if (isBootstrapAdmin) {
-        repository.observeAllUsers()
-            .catch { emit(emptyList()) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-    } else {
-        MutableStateFlow<List<UserProfile>>(emptyList()).asStateFlow()
-    }
+    val staffAccounts: StateFlow<List<StaffAccount>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeStaffAccounts().map { it.ifEmpty { DemoSeedData.staffAccounts } }.catch { emit(DemoSeedData.staffAccounts) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), if (isBootstrapAdmin) DemoSeedData.staffAccounts else emptyList())
 
-    val auditLogs: StateFlow<List<AuditLog>> = if (isBootstrapAdmin) {
-        repository.observeAuditLogs()
-            .catch { emit(emptyList()) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-    } else {
-        MutableStateFlow<List<AuditLog>>(emptyList()).asStateFlow()
-    }
+    val allCustomers: StateFlow<List<UserProfile>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeAllUsers().catch { emit(emptyList()) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val auditLogs: StateFlow<List<AuditLog>> = hasFullAdminAccess
+        .flatMapLatest { isAdmin ->
+            if (isAdmin) repository.observeAuditLogs().catch { emit(emptyList()) }
+            else flowOf(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     fun selectBranch(branchId: String) {
         _selectedBranchId.value = branchId
@@ -686,6 +691,35 @@ class RoyalTableViewModel(
         viewModelScope.launch {
             val res = repository.saveStaffAccount(staff)
             _toastMessage.value = if (res.isSuccess) "Staff account updated" else "Update failed"
+        }
+    }
+
+    fun createUserAccount(
+        name: String,
+        email: String,
+        phone: String,
+        role: UserRole,
+        branchId: String,
+        branchName: String
+    ) {
+        viewModelScope.launch {
+            val res = repository.adminCreateUserAccount(name, email, phone, role, branchId, branchName)
+            _toastMessage.value = if (res.isSuccess) {
+                "User $name (${role.label}) created"
+            } else {
+                res.exceptionOrNull()?.localizedMessage ?: "Could not create user"
+            }
+        }
+    }
+
+    fun updateUserRole(user: UserProfile, newRole: UserRole, active: Boolean) {
+        viewModelScope.launch {
+            val res = repository.adminUpdateUserRole(user, newRole, active)
+            _toastMessage.value = if (res.isSuccess) {
+                "Updated ${user.displayName.ifBlank { user.email }} to ${newRole.label}"
+            } else {
+                res.exceptionOrNull()?.localizedMessage ?: "Role update failed"
+            }
         }
     }
 

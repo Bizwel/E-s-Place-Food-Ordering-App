@@ -31,7 +31,7 @@ service cloud.firestore {
     function isBootstrapAdmin() {
       return isSignedIn() &&
              request.auth.token.email_verified == true &&
-             request.auth.token.email == 'idowu.adewoye@gmail.com';
+             request.auth.token.email in ['idowu.adewoye@gmail.com', 'idowu.adewoye1@gmail.com'];
     }
 
     function isListedAdmin() {
@@ -41,6 +41,19 @@ service cloud.firestore {
 
     function isAdmin() {
       return isBootstrapAdmin() || isListedAdmin();
+    }
+
+    function normalizedTokenEmailKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function hasMatchingRoleInvite(expectedRole) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             exists(/databases/$(database)/documents/role_invites/$(normalizedTokenEmailKey())) &&
+             get(/databases/$(database)/documents/role_invites/$(normalizedTokenEmailKey())).data.active == true &&
+             get(/databases/$(database)/documents/role_invites/$(normalizedTokenEmailKey())).data.role == expectedRole;
     }
 
     function isValidTimestamp(ts) {
@@ -325,17 +338,53 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    function isValidRoleInvite(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             data.role in ['CUSTOMER', 'DELIVERY_PERSONNEL', 'CASHIER', 'KITCHEN_STAFF', 'ORDER_MANAGER', 'BRANCH_MANAGER', 'RESTAURANT_OWNER', 'SUPER_ADMIN'] &&
+             (!('assignedBranchId' in data) || (data.assignedBranchId is string && data.assignedBranchId.size() <= 64)) &&
+             data.active is bool &&
+             (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // --- COLLECTION RULES ---
 
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
-      allow list: if isBootstrapAdmin();
-      allow create, update, delete: if isValidId(adminUid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && (
+                        isAdmin() ||
+                        (
+                          isOwner(adminUid) &&
+                          (hasMatchingRoleInvite('SUPER_ADMIN') || hasMatchingRoleInvite('RESTAURANT_OWNER'))
+                        )
+                    );
+      allow update, delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /role_invites/{inviteId} {
+      allow get: if isValidId(inviteId) &&
+                    isSignedIn() &&
+                    (
+                      isAdmin() ||
+                      (
+                        request.auth.token.email_verified == true &&
+                        request.auth.token.email is string &&
+                        inviteId == normalizedTokenEmailKey()
+                      )
+                    );
+      allow list: if isAdmin();
+      allow create: if isValidId(inviteId) && isAdmin() && isValidRoleInvite(incoming());
+      allow update: if isValidId(inviteId) && isAdmin() && isValidRoleInvite(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(inviteId) && isAdmin();
     }
 
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(userId) &&
                        isSignedIn() &&
                        isValidUserProfile(incoming()) &&
@@ -343,7 +392,7 @@ service cloud.firestore {
                        incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'active', 'loyaltyPoints', 'loyaltyTier', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'defaultAddress', 'role', 'assignedBranchId', 'active', 'loyaltyPoints', 'loyaltyTier', 'favoriteItemIds', 'createdAt', 'updatedAt']) &&
                        (
-                         (isOwner(userId) && (incoming().role == 'CUSTOMER' || isBootstrapAdmin()) && incoming().active == true) ||
+                         (isOwner(userId) && (incoming().role == 'CUSTOMER' || isBootstrapAdmin() || hasMatchingRoleInvite(incoming().role)) && incoming().active == true) ||
                          isAdmin()
                        );
       allow update: if isValidId(userId) &&
@@ -382,7 +431,7 @@ service cloud.firestore {
 
       match /notifications/{notificationId} {
         allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isBootstrapAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isValidId(userId) && isValidId(notificationId) &&
                          (isOwner(userId) || isAdmin()) &&
                          isValidNotification(incoming()) &&
@@ -400,7 +449,7 @@ service cloud.firestore {
 
       match /loyalty_transactions/{txId} {
         allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isBootstrapAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isValidId(userId) && isValidId(txId) &&
                          (isOwner(userId) || isAdmin()) &&
                          isValidLoyaltyTx(incoming()) &&
@@ -445,7 +494,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isValidId(orderId) &&
                        isSignedIn() &&
                        isValidOrder(incoming()) &&
@@ -470,7 +519,7 @@ service cloud.firestore {
 
     match /inventory/{inventoryId} {
       allow get: if isValidId(inventoryId) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(inventoryId) && isAdmin() && isValidInventory(incoming());
       allow update: if isValidId(inventoryId) && isAdmin() && isValidInventory(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(inventoryId) && isAdmin();
@@ -508,7 +557,7 @@ service cloud.firestore {
 
     match /financial_config/{configId} {
       allow get: if isValidId(configId) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(configId) && isAdmin() && isValidFinancialConfig(incoming());
       allow update: if isValidId(configId) && isAdmin() && isValidFinancialConfig(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(configId) && isAdmin();
@@ -516,7 +565,7 @@ service cloud.firestore {
 
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isValidId(paymentId) &&
                        isSignedIn() &&
                        isValidPaymentRecord(incoming()) &&
@@ -531,7 +580,7 @@ service cloud.firestore {
 
     match /staff_accounts/{staffId} {
       allow get: if isValidId(staffId) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(staffId) && isAdmin() && isValidStaffAccount(incoming());
       allow update: if isValidId(staffId) && isAdmin() && isValidStaffAccount(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(staffId) && isAdmin();
@@ -539,7 +588,7 @@ service cloud.firestore {
 
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
-      allow list: if isBootstrapAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(logId) &&
                        isSignedIn() &&
                        isValidAuditLog(incoming()) &&

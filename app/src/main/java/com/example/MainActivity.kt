@@ -28,6 +28,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Snackbar
@@ -35,6 +40,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +72,9 @@ import com.example.data.RoyalTableRepository
 import com.example.model.MenuItem
 import com.example.model.UiState
 import com.example.ui.admin.AdminHubScreen
+import com.example.ui.admin.AdminSettingsScreen
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.LoginIntent
 import com.example.ui.auth.signOut
 import com.example.ui.customer.CartCheckoutScreen
 import com.example.ui.customer.CustomerHomeScreen
@@ -80,6 +88,7 @@ import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPurple
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.RoyalTableTheme
+import com.example.viewmodel.AdminSettingsViewModel
 import com.example.viewmodel.RoyalTableViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -94,6 +103,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object OrdersRoute
 @Serializable data object ProfileRoute
 @Serializable data object AdminHubRoute
+@Serializable data object AdminSettingsRoute
 
 private data class CustomerNavItem<T : Any>(
     val route: T,
@@ -116,11 +126,22 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun RoyalTableAppRoot() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var pendingLoginIntent by remember { mutableStateOf(LoginIntent.GENERAL) }
+    var verifiedAdminUid by remember { mutableStateOf<String?>(null) }
+    var authDeniedMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+            val user = auth.currentUser
+            currentUser = user
+            if (user == null) {
+                verifiedAdminUid = null
+            }
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose {
@@ -131,19 +152,75 @@ fun RoyalTableAppRoot() {
     val activeUser = currentUser
     if (activeUser == null) {
         AuthScreen(
-            onAuthSuccess = {
+            externalErrorMessage = authDeniedMessage,
+            onAuthSuccess = { intent ->
+                authDeniedMessage = null
+                pendingLoginIntent = intent
                 currentUser = Firebase.auth.currentUser
             }
         )
+    } else if (pendingLoginIntent == LoginIntent.ADMIN) {
+        val isFastBootstrapAdmin = activeUser.isEmailVerified &&
+            RoyalTableRepository.isBootstrapAdminEmail(activeUser.email)
+
+        if (!isFastBootstrapAdmin && verifiedAdminUid != activeUser.uid) {
+            LaunchedEffect(activeUser.uid) {
+                val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
+                val repo = RoyalTableRepository(
+                    db = FirebaseFirestore.getInstance(databaseId),
+                    auth = Firebase.auth
+                )
+                val check = repo.verifyAdminLoginAccess(
+                    uid = activeUser.uid,
+                    displayName = activeUser.displayName.orEmpty(),
+                    email = activeUser.email.orEmpty()
+                )
+                if (check.getOrNull() == true) {
+                    authDeniedMessage = null
+                    verifiedAdminUid = activeUser.uid
+                } else {
+                    val deniedEmail = activeUser.email.orEmpty().ifBlank { "This account" }
+                    authDeniedMessage = "Admin access denied: \"$deniedEmail\" is not an authorized administrator account."
+                    pendingLoginIntent = LoginIntent.GENERAL
+                    signOut(credentialManager = credentialManager, scope = scope) {
+                        currentUser = null
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = RoyalPurple)
+                    Text(
+                        text = "Verifying administrator access...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            key(activeUser.uid) {
+                AuthenticatedRoyalTableShell(user = activeUser, startInAdminHub = true)
+            }
+        }
     } else {
         key(activeUser.uid) {
-            AuthenticatedRoyalTableShell(user = activeUser)
+            AuthenticatedRoyalTableShell(user = activeUser, startInAdminHub = false)
         }
     }
 }
 
 @Composable
-private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
+private fun AuthenticatedRoyalTableShell(
+    user: FirebaseUser,
+    startInAdminHub: Boolean = false
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -161,6 +238,25 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                     repository = repo,
                     currentUserId = user.uid,
                     userDisplayName = user.displayName.orEmpty(),
+                    userEmail = user.email.orEmpty(),
+                    isEmailVerified = user.isEmailVerified
+                )
+            }
+        }
+    )
+
+    val adminSettingsViewModel: AdminSettingsViewModel = viewModel(
+        key = "${user.uid}_admin_settings",
+        factory = viewModelFactory {
+            initializer {
+                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                    ?: error("Application key missing")
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                val repo = RoyalTableRepository(db = db, auth = Firebase.auth)
+                AdminSettingsViewModel(
+                    repository = repo,
+                    currentUserId = user.uid,
                     userEmail = user.email.orEmpty(),
                     isEmailVerified = user.isEmailVerified
                 )
@@ -200,7 +296,8 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val isAdminRoute = currentDestination?.hasRoute(AdminHubRoute::class) == true
+    val isAdminRoute = currentDestination?.hasRoute(AdminHubRoute::class) == true ||
+        currentDestination?.hasRoute(AdminSettingsRoute::class) == true
 
     var selectedDish by remember { mutableStateOf<MenuItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -353,7 +450,7 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     NavHost(
                         navController = navController,
-                        startDestination = MenuRoute,
+                        startDestination = if (startInAdminHub) AdminHubRoute else MenuRoute,
                         modifier = Modifier.fillMaxSize()
                     ) {
                         composable<MenuRoute> {
@@ -367,7 +464,7 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                                 activeTableSession = activeTableSession,
                                 effectiveRole = effectiveRole,
                                 canAccessAdmin = canAccessAdmin,
-                                brandName = systemSettings.restaurantName.ifBlank { "Royal Table" },
+                                brandName = systemSettings.restaurantName.ifBlank { "E's Place Savory Meals" },
                                 logoKey = systemSettings.logoKey,
                                 logoUrl = systemSettings.logoUrl,
                                 onSelectBranch = { viewModel.selectBranch(it) },
@@ -376,7 +473,13 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                                 onOpenCart = { navigateTopLevel(CartRoute) },
                                 onOpenQrScanner = { navigateTopLevel(QrRoute) },
                                 onClearTableSession = { viewModel.clearTableSession() },
-                                onOpenAdminPortal = { navController.navigate(AdminHubRoute) }
+                                onOpenAdminPortal = { navController.navigate(AdminHubRoute) },
+                                onAdminLoginClick = {
+                                    signOut(credentialManager = credentialManager, scope = scope)
+                                },
+                                onGeneralLoginClick = {
+                                    signOut(credentialManager = credentialManager, scope = scope)
+                                }
                             )
                         }
 
@@ -481,6 +584,7 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                                 reviews = reviews,
                                 auditLogs = auditLogs,
                                 systemSettings = systemSettings,
+                                adminSettingsViewModel = adminSettingsViewModel,
                                 onSwitchRolePreview = { role -> viewModel.setRolePreview(role) },
                                 onUpdateOrderStatus = { order, status, driver, reason ->
                                     viewModel.updateOrderStatus(order, status, driver, reason)
@@ -494,12 +598,33 @@ private fun AuthenticatedRoyalTableShell(user: FirebaseUser) {
                                 onSaveFinancialConfig = { viewModel.saveFinancialConfig(it) },
                                 onSaveBranch = { viewModel.saveBranch(it) },
                                 onSaveStaff = { viewModel.saveStaffAccount(it) },
+                                onCreateUserAccount = { name, email, phone, role, branchId, branchName ->
+                                    viewModel.createUserAccount(name, email, phone, role, branchId, branchName)
+                                },
+                                onUpdateUserRole = { targetUser, newRole, active ->
+                                    viewModel.updateUserRole(targetUser, newRole, active)
+                                },
                                 onUpdateSettings = { viewModel.updateSystemSettings(it) },
                                 onReplyToReview = { id, reply, moderated ->
                                     viewModel.replyToReview(id, reply, moderated)
                                 },
-                                onExitAdmin = { navController.popBackStack() },
+                                onOpenBrandSettings = { navController.navigate(AdminSettingsRoute) },
+                                onExitAdmin = {
+                                    if (!navController.popBackStack()) {
+                                        navController.navigate(MenuRoute) {
+                                            popUpTo(AdminHubRoute) { inclusive = true }
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.navigationBarsPadding()
+                            )
+                        }
+
+                        composable<AdminSettingsRoute> {
+                            AdminSettingsScreen(
+                                viewModel = adminSettingsViewModel,
+                                onNavigateBack = { navController.popBackStack() },
+                                showTopBar = true
                             )
                         }
                     }

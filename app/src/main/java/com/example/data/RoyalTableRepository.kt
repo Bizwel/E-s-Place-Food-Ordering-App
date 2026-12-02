@@ -52,6 +52,16 @@ class RoyalTableRepository(
 
     companion object {
         const val BOOTSTRAP_ADMIN_EMAIL = "idowu.adewoye@gmail.com"
+        val BOOTSTRAP_ADMIN_EMAILS = setOf(
+            "idowu.adewoye@gmail.com",
+            "idowu.adewoye1@gmail.com"
+        )
+
+        fun isBootstrapAdminEmail(email: String?): Boolean =
+            !email.isNullOrBlank() && BOOTSTRAP_ADMIN_EMAILS.any { it.equals(email.trim(), ignoreCase = true) }
+
+        fun normalizeEmailInviteKey(email: String): String =
+            email.trim().lowercase(java.util.Locale.US).replace(Regex("[^a-z0-9]"), "_")
     }
 
     private fun requireUserId(): String =
@@ -60,7 +70,79 @@ class RoyalTableRepository(
 
     private fun isBootstrapAdmin(): Boolean {
         val user = auth.currentUser ?: return false
-        return user.isEmailVerified && user.email.equals(BOOTSTRAP_ADMIN_EMAIL, ignoreCase = true)
+        return user.isEmailVerified && isBootstrapAdminEmail(user.email)
+    }
+
+    suspend fun isAdminAccount(uid: String): Boolean {
+        if (uid.isBlank()) return false
+        if (isBootstrapAdmin()) return true
+        val path = "admins/$uid"
+        return try {
+            val currentUid = requireUserId()
+            if (currentUid != uid) return false
+            db.collection("admins").document(uid).get().await().exists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            false
+        }
+    }
+
+    suspend fun verifyAdminLoginAccess(
+        uid: String,
+        displayName: String,
+        email: String
+    ): Result<Boolean> {
+        if (uid.isBlank()) return Result.success(false)
+        return try {
+            val currentUser = auth.currentUser
+            if (currentUser == null || currentUser.uid != uid) {
+                return Result.success(false)
+            }
+            if (isBootstrapAdmin()) {
+                ensureUserProfileAndSeedIfAdmin(uid, displayName, email)
+                return Result.success(true)
+            }
+            val adminSnap = runCatching { db.collection("admins").document(uid).get().await() }.getOrNull()
+            if (adminSnap?.exists() == true) {
+                ensureUserProfileAndSeedIfAdmin(uid, displayName, email)
+                return Result.success(true)
+            }
+            val userSnap = runCatching { db.collection("users").document(uid).get().await() }.getOrNull()
+            val userRole = userSnap?.getString("role").orEmpty()
+            val userActive = userSnap?.getBoolean("active") == true
+            val adminRoles = setOf(UserRole.SUPER_ADMIN.name, UserRole.RESTAURANT_OWNER.name)
+            if (userSnap?.exists() == true && userActive && userRole in adminRoles) {
+                runCatching {
+                    db.collection("admins").document(uid).set(
+                        mapOf(
+                            "email" to email.take(120),
+                            "role" to userRole,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+                ensureUserProfileAndSeedIfAdmin(uid, displayName, email)
+                return Result.success(true)
+            }
+            if (currentUser.isEmailVerified && email.isNotBlank()) {
+                val inviteSnap = runCatching {
+                    db.collection("role_invites").document(normalizeEmailInviteKey(email)).get().await()
+                }.getOrNull()
+                val inviteActive = inviteSnap?.exists() == true && inviteSnap.getBoolean("active") == true
+                val inviteRole = inviteSnap?.getString("role").orEmpty()
+                if (inviteActive && inviteRole in adminRoles) {
+                    ensureUserProfileAndSeedIfAdmin(uid, displayName, email)
+                    return Result.success(true)
+                }
+            }
+            Result.success(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private inline fun <reified T> Flow<List<T>>.guardSnapshots(
@@ -90,15 +172,35 @@ class RoyalTableRepository(
             val snap = docRef.get().await()
             val profile = if (!snap.exists()) {
                 val isBootAdmin = isBootstrapAdmin()
-                val role = if (isBootAdmin) UserRole.SUPER_ADMIN.name else UserRole.CUSTOMER.name
+                val inviteSnap = if (!isBootAdmin && auth.currentUser?.isEmailVerified == true && email.isNotBlank()) {
+                    runCatching {
+                        db.collection("role_invites").document(normalizeEmailInviteKey(email)).get().await()
+                    }.getOrNull()
+                } else null
+                val inviteActive = inviteSnap?.exists() == true && (inviteSnap.getBoolean("active") == true)
+                val invitedRole = if (inviteActive) {
+                    inviteSnap?.getString("role")?.takeIf { raw -> UserRole.entries.any { it.name == raw } }
+                } else null
+                val invitedBranch = if (inviteActive) {
+                    inviteSnap?.getString("assignedBranchId").orEmpty().ifBlank { "branch_vi" }
+                } else "branch_vi"
+                val invitedPhone = if (inviteActive) inviteSnap?.getString("phone").orEmpty() else ""
+                val invitedName = if (inviteActive) inviteSnap?.getString("displayName").orEmpty() else ""
+
+                val role = when {
+                    isBootAdmin -> UserRole.SUPER_ADMIN.name
+                    invitedRole != null -> invitedRole
+                    else -> UserRole.CUSTOMER.name
+                }
+                val resolvedName = displayName.ifBlank { invitedName.ifBlank { "Royal Guest" } }.take(80)
                 val payload = mapOf(
                     "userId" to uid,
-                    "displayName" to displayName.ifBlank { "Royal Guest" }.take(80),
+                    "displayName" to resolvedName,
                     "email" to email.ifBlank { "guest@royaltable.ng" }.take(120),
-                    "phone" to "",
+                    "phone" to invitedPhone.take(30),
                     "defaultAddress" to "",
                     "role" to role,
-                    "assignedBranchId" to "branch_vi",
+                    "assignedBranchId" to invitedBranch.take(64),
                     "active" to true,
                     "loyaltyPoints" to 150L,
                     "loyaltyTier" to LoyaltyTier.BRONZE.name,
@@ -107,14 +209,26 @@ class RoyalTableRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 docRef.set(payload).await()
-                if (isBootAdmin) {
+                if (!isBootAdmin && (role == UserRole.SUPER_ADMIN.name || role == UserRole.RESTAURANT_OWNER.name)) {
+                    runCatching {
+                        db.collection("admins").document(uid).set(
+                            mapOf(
+                                "email" to email.take(120),
+                                "role" to role,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        ).await()
+                    }
+                }
+                if (isBootAdmin || role == UserRole.SUPER_ADMIN.name) {
                     seedDemoCatalogIfNeeded(uid, email)
                 }
                 docRef.get().await().toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    ?: UserProfile(id = uid, userId = uid, displayName = displayName, email = email, role = role, loyaltyPoints = 150L)
+                    ?: UserProfile(id = uid, userId = uid, displayName = resolvedName, email = email, role = role, loyaltyPoints = 150L)
             } else {
                 if (isBootstrapAdmin()) {
                     seedDemoCatalogIfNeeded(uid, email)
+                    migrateLegacyDefaultBrandNameIfNeeded()
                 }
                 snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                     ?: UserProfile(id = uid, userId = uid, displayName = displayName, email = email)
@@ -125,6 +239,21 @@ class RoyalTableRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, docRef.path)
             Result.failure(e)
+        }
+    }
+
+    private suspend fun migrateLegacyDefaultBrandNameIfNeeded() {
+        runCatching {
+            val settingsRef = db.collection("system_settings").document("global_config")
+            val snap = settingsRef.get().await()
+            if (snap.exists() && snap.getString("restaurantName") == "Royal Table") {
+                settingsRef.update(
+                    mapOf(
+                        "restaurantName" to "E's Place Savory Meals",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
         }
     }
 
@@ -335,7 +464,7 @@ class RoyalTableRepository(
                     "action" to "INITIALIZE_PLATFORM_CATALOG",
                     "targetCollection" to "system_settings",
                     "targetId" to "global_config",
-                    "summary" to "Seeded Royal Table initial branches, menu, QR tables, gateways, and inventory.",
+                    "summary" to "Seeded E's Place Savory Meals initial branches, menu, QR tables, gateways, and inventory.",
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -485,7 +614,7 @@ class RoyalTableRepository(
     }
 
     fun observeSystemSettings(): Flow<SystemSettings?> = flow {
-        requireUserId()
+        val uid = requireUserId()
         emitAll(
             db.collection("system_settings").document("global_config").snapshots()
                 .map { it.toObject(SystemSettings::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
@@ -494,6 +623,10 @@ class RoyalTableRepository(
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
+                    val exceptionToLog = firestoreError ?: (error as? Exception)
+                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(exceptionToLog, OperationType.GET, "system_settings/global_config")
+                    }
                     throw error
                 }
         )
@@ -1420,19 +1553,227 @@ class RoyalTableRepository(
         }
     }
 
+    suspend fun adminCreateUserAccount(
+        name: String,
+        email: String,
+        phone: String,
+        role: UserRole,
+        branchId: String,
+        branchName: String
+    ): Result<Unit> {
+        val cleanedName = name.trim()
+        val cleanedEmail = email.trim().lowercase(java.util.Locale.US)
+        val cleanedPhone = phone.trim().take(30)
+        if (cleanedName.length < 2 || cleanedName.length > 80) {
+            return Result.failure(IllegalArgumentException("Full name must be between 2 and 80 characters."))
+        }
+        if (cleanedEmail.length < 3 || cleanedEmail.length > 120 || !cleanedEmail.contains("@") || !cleanedEmail.contains(".")) {
+            return Result.failure(IllegalArgumentException("Please enter a valid email address."))
+        }
+
+        val inviteId = normalizeEmailInviteKey(cleanedEmail).take(80)
+        val userDocId = "usr_${inviteId.take(60)}"
+        val resolvedBranchId = branchId.ifBlank { "branch_vi" }.take(64)
+
+        return try {
+            val uid = requireUserId()
+
+            // 1. Write role_invite keyed by normalized email so Google Sign-In automatically claims this role
+            val inviteRef = db.collection("role_invites").document(inviteId)
+            val inviteExists = inviteRef.get().await().exists()
+            if (inviteExists) {
+                inviteRef.update(
+                    mapOf(
+                        "email" to cleanedEmail,
+                        "displayName" to cleanedName,
+                        "phone" to cleanedPhone,
+                        "role" to role.name,
+                        "assignedBranchId" to resolvedBranchId,
+                        "active" to true,
+                        "createdByUid" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                inviteRef.set(
+                    mapOf(
+                        "email" to cleanedEmail,
+                        "displayName" to cleanedName,
+                        "phone" to cleanedPhone,
+                        "role" to role.name,
+                        "assignedBranchId" to resolvedBranchId,
+                        "active" to true,
+                        "createdByUid" to uid,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+
+            // 2. Write user directory profile in /users
+            val userRef = db.collection("users").document(userDocId)
+            val userExists = userRef.get().await().exists()
+            if (userExists) {
+                userRef.update(
+                    mapOf(
+                        "displayName" to cleanedName,
+                        "email" to cleanedEmail,
+                        "phone" to cleanedPhone,
+                        "role" to role.name,
+                        "assignedBranchId" to resolvedBranchId,
+                        "active" to true,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                userRef.set(
+                    mapOf(
+                        "userId" to userDocId,
+                        "displayName" to cleanedName,
+                        "email" to cleanedEmail,
+                        "phone" to cleanedPhone,
+                        "defaultAddress" to "",
+                        "role" to role.name,
+                        "assignedBranchId" to resolvedBranchId,
+                        "active" to true,
+                        "loyaltyPoints" to 0L,
+                        "loyaltyTier" to LoyaltyTier.BRONZE.name,
+                        "favoriteItemIds" to emptyList<String>(),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+
+            // 3. Mirror to staff_accounts when role is a staff/admin role
+            if (role.isStaffRole) {
+                val perms = when (role) {
+                    UserRole.SUPER_ADMIN -> listOf("ALL_ACCESS")
+                    UserRole.RESTAURANT_OWNER -> listOf("FINANCE", "BRANCHES", "MENU", "ORDERS", "STAFF")
+                    UserRole.BRANCH_MANAGER -> listOf("BRANCH_OPS", "MENU", "QR_TABLES", "INVENTORY")
+                    UserRole.ORDER_MANAGER -> listOf("ORDERS", "DISPATCH")
+                    UserRole.KITCHEN_STAFF -> listOf("KDS_VIEW", "KDS_PREP")
+                    UserRole.CASHIER -> listOf("POS", "RECEIPTS")
+                    UserRole.DELIVERY_PERSONNEL -> listOf("DELIVERY_UPDATES")
+                    UserRole.CUSTOMER -> emptyList()
+                }
+                val staffRef = db.collection("staff_accounts").document("staff_${inviteId.take(60)}")
+                val staffExists = staffRef.get().await().exists()
+                if (staffExists) {
+                    staffRef.update(
+                        mapOf(
+                            "name" to cleanedName,
+                            "email" to cleanedEmail,
+                            "phone" to cleanedPhone,
+                            "role" to role.name,
+                            "branchId" to resolvedBranchId,
+                            "branchName" to branchName.ifBlank { "Victoria Island Flagship" }.take(100),
+                            "permissions" to perms,
+                            "active" to true,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                } else {
+                    staffRef.set(
+                        mapOf(
+                            "name" to cleanedName,
+                            "email" to cleanedEmail,
+                            "phone" to cleanedPhone,
+                            "role" to role.name,
+                            "branchId" to resolvedBranchId,
+                            "branchName" to branchName.ifBlank { "Victoria Island Flagship" }.take(100),
+                            "permissions" to perms,
+                            "active" to true,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+            }
+
+            recordAuditLog(uid, "CREATE_USER", "users", userDocId, "Created user $cleanedName ($cleanedEmail) with role ${role.name}")
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$userDocId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminUpdateUserRole(targetUser: UserProfile, newRole: UserRole, active: Boolean): Result<Unit> {
+        val docId = targetUser.id
+        if (docId.isBlank()) return Result.failure(IllegalArgumentException("Invalid user ID."))
+        return try {
+            val uid = requireUserId()
+            db.collection("users").document(docId).update(
+                mapOf(
+                    "role" to newRole.name,
+                    "active" to active,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+
+            if (targetUser.email.contains("@")) {
+                val inviteRef = db.collection("role_invites").document(normalizeEmailInviteKey(targetUser.email).take(80))
+                if (inviteRef.get().await().exists()) {
+                    inviteRef.update(
+                        mapOf(
+                            "role" to newRole.name,
+                            "active" to active,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+            }
+
+            // Keep /admins/{uid} synced for real Firebase Auth UIDs
+            if (!docId.startsWith("usr_")) {
+                val adminRef = db.collection("admins").document(docId)
+                if (active && (newRole == UserRole.SUPER_ADMIN || newRole == UserRole.RESTAURANT_OWNER)) {
+                    adminRef.set(
+                        mapOf(
+                            "email" to targetUser.email.take(120),
+                            "role" to newRole.name,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                } else if (!isBootstrapAdminEmail(targetUser.email)) {
+                    runCatching { adminRef.delete().await() }
+                }
+            }
+
+            recordAuditLog(uid, "UPDATE_USER_ROLE", "users", docId, "Updated ${targetUser.email} role to ${newRole.name} (active=$active)")
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "users/$docId")
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateSystemSettings(settings: SystemSettings): Result<Unit> {
         return try {
             val uid = requireUserId()
+            val cleanedName = settings.restaurantName.trim()
+            if (cleanedName.length < 2 || cleanedName.length > 100) {
+                return Result.failure(IllegalArgumentException("Restaurant name must be between 2 and 100 characters."))
+            }
+            val cleanedLogoUrl = settings.logoUrl.trim()
+            if (cleanedLogoUrl.length > 65000) {
+                return Result.failure(IllegalArgumentException("Uploaded logo is too large. Please select a smaller image."))
+            }
             val ref = db.collection("system_settings").document("global_config")
             val exists = ref.get().await().exists()
             val map = mutableMapOf<String, Any>(
-                "restaurantName" to settings.restaurantName.trim().ifBlank { "Royal Table" }.take(100),
+                "restaurantName" to cleanedName,
                 "logoKey" to settings.logoKey.ifBlank { "emblem" }.take(60),
-                "logoUrl" to settings.logoUrl.take(65000),
+                "logoUrl" to cleanedLogoUrl,
                 "tagline" to settings.tagline.take(160),
                 "contactEmail" to settings.contactEmail.take(120),
                 "contactPhone" to settings.contactPhone.take(30),
-                "currency" to settings.currency.take(8),
+                "currency" to settings.currency.ifBlank { "NGN" }.take(8),
                 "timezone" to settings.timezone.take(60),
                 "taxRatePercent" to settings.taxRatePercent.coerceIn(0.0, 50.0),
                 "serviceChargePercent" to settings.serviceChargePercent.coerceIn(0.0, 50.0),
@@ -1450,7 +1791,7 @@ class RoyalTableRepository(
                 map["createdAt"] = FieldValue.serverTimestamp()
                 ref.set(map).await()
             }
-            recordAuditLog(uid, "UPDATE_SETTINGS", "system_settings", "global_config", "Updated restaurant system configuration")
+            recordAuditLog(uid, "UPDATE_SETTINGS", "system_settings", "global_config", "Updated restaurant name & brand settings ($cleanedName)")
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

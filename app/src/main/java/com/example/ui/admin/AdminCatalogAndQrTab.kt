@@ -58,18 +58,26 @@ import com.example.model.RestaurantTable
 import com.example.model.formatCurrency
 import com.example.ui.components.QrCodeBitmapView
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.BrandWhite
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ErrorContainer
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPink
 import com.example.ui.theme.LightPurple
+import com.example.ui.theme.MenuCardBorder
+import com.example.ui.theme.MenuListBackground
 import com.example.ui.theme.MonoNumericStyle
+import com.example.ui.theme.PriceBadgeBackground
+import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.RoyalPurple
+import com.example.ui.theme.SecondaryText
+import com.example.ui.theme.SubtleBorder
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningContainer
+import androidx.compose.foundation.background
 
 @Composable
 fun AdminMenuCategoriesTab(
@@ -163,7 +171,9 @@ fun AdminMenuCategoriesTab(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MenuListBackground),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -184,8 +194,9 @@ fun AdminMenuCategoriesTab(
         items(menuItems, key = { it.id }) { dish ->
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                colors = CardDefaults.cardColors(containerColor = BrandWhite),
+                border = BorderStroke(1.dp, MenuCardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -193,10 +204,26 @@ fun AdminMenuCategoriesTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(dish.name, style = MaterialTheme.typography.titleSmall)
-                        Text("${dish.categoryName} • Stock: ${dish.stockCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            Text(formatCurrency(dish.effectivePriceKobo), style = MonoNumericStyle, color = DeepPurple)
+                        Text(dish.name, style = MaterialTheme.typography.titleSmall, color = PrimaryText)
+                        Text("${dish.categoryName} • Stock: ${dish.stockCount}", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = PriceBadgeBackground,
+                                border = BorderStroke(1.dp, SubtleBorder)
+                            ) {
+                                Text(
+                                    text = formatCurrency(dish.effectivePriceKobo),
+                                    style = MonoNumericStyle,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepPurple,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                             if (dish.bestSeller) StatusPill("Best Seller", GoldAccent, DeepPurple)
                         }
                     }
@@ -206,7 +233,7 @@ fun AdminMenuCategoriesTab(
                             onCheckedChange = { onSaveMenuItem(dish.copy(available = it)) },
                             colors = SwitchDefaults.colors(checkedTrackColor = RoyalPurple)
                         )
-                        Text(if (dish.available) "Available" else "Hidden", style = MaterialTheme.typography.labelSmall)
+                        Text(if (dish.available) "Available" else "Hidden", style = MaterialTheme.typography.labelSmall, color = SecondaryText)
                     }
                 }
             }

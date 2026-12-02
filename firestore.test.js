@@ -354,3 +354,94 @@ test("Bootstrap admin manages financial config, menus, inventory, and immutable 
     })
   );
 });
+
+test("Default admin idowu.adewoye1@gmail.com can access admin panel, create any user, and invited users claim assigned role", async () => {
+  const adm2Db = testEnv.authenticatedContext("admin_owner_2", {
+    email: "idowu.adewoye1@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Secondary default admin can list users, financial_config, and create a role_invite + user profile
+  await assertSucceeds(adm2Db.collection("users").get());
+  await assertSucceeds(adm2Db.collection("financial_config").get());
+
+  await assertSucceeds(
+    adm2Db.collection("role_invites").doc("new_admin_example_com").set({
+      email: "new.admin@example.com",
+      displayName: "New Super Admin",
+      phone: "+2348000000001",
+      role: "SUPER_ADMIN",
+      assignedBranchId: "branch_vi",
+      active: true,
+      createdByUid: "admin_owner_2",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    adm2Db.collection("users").doc("usr_pre_1").set({
+      userId: "usr_pre_1",
+      displayName: "Guest Customer",
+      email: "guest.customer@example.com",
+      phone: "+2348000000002",
+      defaultAddress: "",
+      role: "CUSTOMER",
+      assignedBranchId: "branch_vi",
+      active: true,
+      loyaltyPoints: 0,
+      loyaltyTier: "BRONZE",
+      favoriteItemIds: [],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Uninvited customer cannot read another user's role_invite or self-elevate
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  await assertFails(bobDb.collection("role_invites").doc("new_admin_example_com").get());
+  await assertSucceeds(bobDb.collection("role_invites").doc("bob_example_com").get());
+  await assertFails(
+    bobDb.collection("admins").doc(BOB_UID).set({
+      email: "bob@example.com",
+      createdAt: now,
+    })
+  );
+
+  // Invited user can read their own invite, create their SUPER_ADMIN profile, and claim /admins/{uid}
+  const newAdminDb = testEnv.authenticatedContext("new_admin_uid", {
+    email: "new.admin@example.com",
+    email_verified: true,
+  }).firestore();
+  await assertSucceeds(newAdminDb.collection("role_invites").doc("new_admin_example_com").get());
+  await assertSucceeds(
+    newAdminDb.collection("users").doc("new_admin_uid").set({
+      userId: "new_admin_uid",
+      displayName: "New Super Admin",
+      email: "new.admin@example.com",
+      phone: "+2348000000001",
+      defaultAddress: "",
+      role: "SUPER_ADMIN",
+      assignedBranchId: "branch_vi",
+      active: true,
+      loyaltyPoints: 150,
+      loyaltyTier: "BRONZE",
+      favoriteItemIds: [],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    newAdminDb.collection("admins").doc("new_admin_uid").set({
+      email: "new.admin@example.com",
+      role: "SUPER_ADMIN",
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(newAdminDb.collection("users").get());
+});
+

@@ -59,17 +59,31 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.BrandBrandingCache
 import com.example.ui.components.BrandLogo
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import com.example.ui.theme.BrandBackground
+import com.example.ui.theme.BrandWhite
 import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LightPink
 import com.example.ui.theme.LightPurple
+import com.example.ui.theme.PurplePatchSoft
+import com.example.ui.theme.PurplePatchVivid
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.SoftPink
 
+enum class LoginIntent {
+    GENERAL,
+    ADMIN
+}
+
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    externalErrorMessage: String? = null,
+    onAuthSuccess: (LoginIntent) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -78,27 +92,84 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingAutoSignIn by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(externalErrorMessage) { mutableStateOf(externalErrorMessage) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = {
-                isCheckingAutoSignIn = false
-                onAuthSuccess()
-            },
-            onUnauthenticated = {
-                isCheckingAutoSignIn = false
-            },
-            scope = scope
-        )
+    LaunchedEffect(externalErrorMessage) {
+        if (externalErrorMessage != null) {
+            isCheckingAutoSignIn = false
+        } else {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    isCheckingAutoSignIn = false
+                    onAuthSuccess(LoginIntent.GENERAL)
+                },
+                onUnauthenticated = {
+                    isCheckingAutoSignIn = false
+                },
+                scope = scope
+            )
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(BrandBackground)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            PurplePatchVivid.copy(alpha = 0.28f),
+                            PurplePatchSoft.copy(alpha = 0.45f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.90f, size.height * 0.18f),
+                        radius = size.minDimension * 0.65f
+                    ),
+                    radius = size.minDimension * 0.65f,
+                    center = Offset(size.width * 0.90f, size.height * 0.18f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            PurplePatchSoft.copy(alpha = 0.85f),
+                            LightPurple.copy(alpha = 0.40f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.08f, size.height * 0.56f),
+                        radius = size.minDimension * 0.60f
+                    ),
+                    radius = size.minDimension * 0.60f,
+                    center = Offset(size.width * 0.08f, size.height * 0.56f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            RoyalPurple.copy(alpha = 0.20f),
+                            PurplePatchVivid.copy(alpha = 0.16f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.88f, size.height * 0.86f),
+                        radius = size.minDimension * 0.62f
+                    ),
+                    radius = size.minDimension * 0.62f,
+                    center = Offset(size.width * 0.88f, size.height * 0.86f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            SoftPink.copy(alpha = 0.55f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.22f, size.height * 0.92f),
+                        radius = size.minDimension * 0.45f
+                    ),
+                    radius = size.minDimension * 0.45f,
+                    center = Offset(size.width * 0.22f, size.height * 0.92f)
+                )
+            }
     ) {
         // Top hero backdrop
         Box(
@@ -108,7 +179,7 @@ fun AuthScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_hero_banner),
-                contentDescription = "Royal Table signature Nigerian and continental feast",
+                contentDescription = "${cachedBranding.appName} signature Nigerian and continental feast",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -119,8 +190,8 @@ fun AuthScreen(
                         Brush.verticalGradient(
                             colors = listOf(
                                 DeepPurple.copy(alpha = 0.72f),
-                                RoyalPurple.copy(alpha = 0.58f),
-                                MaterialTheme.colorScheme.background
+                                RoyalPurple.copy(alpha = 0.54f),
+                                Color.Transparent
                             )
                         )
                     )
@@ -201,7 +272,7 @@ fun AuthScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "NGN-Ready Multi-Branch Platform",
+                                text = "Dining & Enterprise Command",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = DeepPurple
                             )
@@ -211,14 +282,14 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
-                        text = "Welcome to Your Table",
+                        text = "Welcome to ${cachedBranding.appName}",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Sign in securely with Google to browse menus, scan table QR codes, track orders live, or manage restaurant operations.",
+                        text = "Use General Login to browse menus, order meals, and track deliveries, or sign in via Admin Login for restaurant management.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -228,20 +299,20 @@ fun AuthScreen(
 
                     FeatureHighlightRow(
                         icon = Icons.Rounded.RestaurantMenu,
-                        title = "Bespoke Meal Customization",
-                        subtitle = "Choose proteins, swallows, sides & instant promo codes"
+                        title = "Savory Menu & Custom Meals",
+                        subtitle = "Order freshly prepared Nigerian & continental dishes"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     FeatureHighlightRow(
                         icon = Icons.Rounded.QrCodeScanner,
-                        title = "Live QR Table Ordering",
-                        subtitle = "Scan your table QR to order & request bills seamlessly"
+                        title = "Live QR Table Dining",
+                        subtitle = "Scan your table QR to order & track live status"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     FeatureHighlightRow(
                         icon = Icons.Rounded.AdminPanelSettings,
-                        title = "Role-Based Operations Center",
-                        subtitle = "KDS, POS, Paystack/Flutterwave/Stripe & live analytics"
+                        title = "Dedicated Admin Portal",
+                        subtitle = "Manage menus, pricing, staff roles & branch operations"
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -272,7 +343,7 @@ fun AuthScreen(
                                 credentialManager = credentialManager,
                                 onAuthSuccess = {
                                     isLoading = false
-                                    onAuthSuccess()
+                                    onAuthSuccess(LoginIntent.GENERAL)
                                 },
                                 onAuthError = { msg ->
                                     isLoading = false
@@ -315,16 +386,65 @@ fun AuthScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Sign in with Google",
+                                text = "General Login with Google",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            errorMessage = null
+                            isLoading = true
+                            onGoogleSignInClicked(
+                                context = context,
+                                credentialManager = credentialManager,
+                                onAuthSuccess = {
+                                    isLoading = false
+                                    onAuthSuccess(LoginIntent.ADMIN)
+                                },
+                                onAuthError = { msg ->
+                                    isLoading = false
+                                    errorMessage = msg
+                                },
+                                scope = scope,
+                                onAuthCancelled = {
+                                    isLoading = false
+                                }
+                            )
+                        },
+                        enabled = !isLoading && !isCheckingAutoSignIn,
+                        border = BorderStroke(1.5.dp, RoyalPurple),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = LightPurple.copy(alpha = 0.65f),
+                            contentColor = DeepPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("admin_login_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = null,
+                            tint = RoyalPurple,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Admin Login",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Protected by Firebase Authentication & Zero-Trust RBAC",
+                        text = "Protected by Firebase Auth • General Access & Admin RBAC",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
